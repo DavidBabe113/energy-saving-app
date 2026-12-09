@@ -823,6 +823,64 @@ function exportProjectList(projects, format, withCost, label) {
   window.print();
   return true;
 }
+// Print a block of HTML through the browser's "Save as PDF".
+function printHtml(html) {
+  let box = document.getElementById("print-report");
+  if (!box) { box = document.createElement("div"); box.id = "print-report"; document.body.append(box); }
+  box.innerHTML = html;
+  document.body.classList.add("printing");
+  const done = () => { document.body.classList.remove("printing"); box.innerHTML = ""; window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  notify("In the print window, choose Save as PDF.");
+  window.print();
+}
+// The Summary page as Excel or PDF: what the page shows (hours, schedule status, tasks that need attention). No prices.
+function exportSummary(format) {
+  const scope = summaryScope(), label = ({"":"All", Personal:"Private"})[summaryTeam] ?? summaryTeam, stamp = today();
+  const stats = scope.map(project => ({project, health:projectHealth(project), ...projectStats(project)}));
+  const tasks = scope.flatMap(project => project.tasks.map(task => ({project, task, plan:taskSchedule(task)})));
+  const attention = tasks.filter(item => ["late","soon"].includes(item.plan.key)).sort((a,b) => a.plan.days - b.plan.days);
+  const late = tasks.filter(item => item.plan.key === "late").length, soon = tasks.filter(item => item.plan.key === "soon").length;
+  const totalHours = sum(stats.map(item => item.total)), done = sum(stats.map(item => item.done)), count = sum(stats.map(item => item.count));
+  const byStatus = [["Hoàn thành"],["Đang thực hiện"],["Chờ duyệt"],["Chưa bắt đầu"],[""]].map(([key]) => [statusLabel(key), tasks.filter(item => (item.task.status || "") === key).length]);
+  const projectRows = stats.sort((a,b) => a.health.rank - b.health.rank).map(item => [item.project.code + " · " + item.project.name, item.project.priority || "—", item.project.deadline ? formatDate(item.project.deadline) : "—", item.health.label, item.done + " / " + item.count, item.late, item.total]);
+  const attentionRows = attention.map(item => [item.task.name, item.project.code + " · " + item.project.name, item.task.owner || "—", formatDate(item.task.due), item.plan.label]);
+  const name = "summary-" + safeName(label) + "-" + stamp;
+  if (format === "xlsx") {
+    const B = text => ({v:text, s:1});
+    const rows = [[B("Summary"), label], [B("Exported"), formatDate(stamp)], [],
+      [B("Hours logged"), {v:totalHours/100, s:2}], [B("Tasks done"), done + " / " + count], [B("Late tasks"), late], [B("Due within " + SOON_DAYS + " days"), soon], [],
+      ["Project","Priority","Deadline","Status","Tasks done","Late tasks","Hours"].map(B),
+      ...projectRows.map(row => [...row.slice(0,6), {v:row[6]/100, s:2}]), [],
+      ["Needs attention: task","Project","Owner","Due","Status"].map(B), ...attentionRows, [],
+      ["Tasks by status","Tasks"].map(B), ...byStatus];
+    download(buildXlsx([{name:"Summary", widths:[40,30,14,14,12,12,12], rows}]), name + ".xlsx");
+    notify("Excel file created.");
+    return true;
+  }
+  const table = (head, body) => '<table><thead><tr>' + head.map(text => '<th>' + e(text) + '</th>').join("") + '</tr></thead><tbody>' + (body.length ? body.join("") : '<tr><td colspan="' + head.length + '">None.</td></tr>') + '</tbody></table>';
+  printHtml('<h1>Summary · ' + e(label) + '</h1><p class="muted">Exported ' + formatDate(stamp) + ' · Hours logged ' + hours(totalHours) + ' · Tasks done ' + done + ' / ' + count + ' · Late ' + late + ' · Due within ' + SOON_DAYS + ' days ' + soon + '</p>' +
+    table(["Project","Priority","Deadline","Status","Tasks done","Late","Hours"], projectRows.map(row => '<tr>' + row.slice(0,6).map(cell => '<td>' + e(cell) + '</td>').join("") + '<td class="num">' + hours(row[6]) + '</td></tr>')) +
+    '<h2>Needs attention</h2>' + table(["Task","Project","Owner","Due","Status"], attentionRows.map(row => '<tr>' + row.map(cell => '<td>' + e(cell) + '</td>').join("") + '</tr>')) +
+    '<h2>Tasks by status</h2>' + table(["Status","Tasks"], byStatus.map(row => '<tr><td>' + e(row[0]) + '</td><td class="num">' + row[1] + '</td></tr>')));
+  return true;
+}
+// The Timesheet page: every saved hour, newest first.
+function exportHoursLog(format) {
+  const logs = [...workLog(new Set(state.projects.flatMap(project => project.tasks.map(task => task.id))))].reverse();
+  if (!logs.length) { notify("No hours logged yet.", true); return false; }
+  const projectOf = task => state.projects.find(project => project.tasks.includes(task)), stamp = today();
+  const line = entry => [formatDate(entry.date), projectOf(entry.task)?.code ?? "", entry.task.name, entry.kind === "ot" ? "OT" : "Regular", entry.value, entry.note || ""];
+  if (format === "xlsx") {
+    const B = text => ({v:text, s:1});
+    download(buildXlsx([{name:"Hours log", widths:[12,12,34,10,10,50], rows:[["Date","Project","Task","Type","Hours","Note"].map(B), ...logs.map(entry => { const row = line(entry); return [row[0], row[1], row[2], row[3], {v:row[4]/100, s:2}, row[5]]; })]}]), "hours-log-" + stamp + ".xlsx");
+    notify("Excel file created.");
+    return true;
+  }
+  printHtml('<h1>Hours log</h1><p class="muted">Exported ' + formatDate(stamp) + '</p><table><thead><tr><th>Date</th><th>Project</th><th>Task</th><th>Type</th><th>Hours</th><th>Note</th></tr></thead><tbody>' +
+    logs.map(entry => { const row = line(entry); return '<tr><td>' + e(row[0]) + '</td><td>' + e(row[1]) + '</td><td>' + e(row[2]) + '</td><td>' + row[3] + '</td><td class="num">' + hours(row[4]) + '</td><td class="note-cell">' + e(row[5] || "—") + '</td></tr>'; }).join("") + '</tbody></table>');
+  return true;
+}
 const summaryScope = () => summaryTeam ? state.projects.filter(project => (project.team || "GreenViet") === summaryTeam) : state.projects;
 function download(blob, name) {
   const url = URL.createObjectURL(blob), link = document.createElement("a");
@@ -1412,7 +1470,7 @@ document.addEventListener("click", event => {
       if (save(data => { const project = data.projects.find(item => item.id === id); if (!project?.tasks.length) throw new Error("This project has no tasks."); const lines = templateFromProject(project); for (const key of control.dataset.all ? [...TYPES, "Outsource", "Personal"] : [templateKey(project.type, project.team)]) data.templates[key] = [...lines]; })) { modal.close(); flashSaved("Template saved"); }
       break;
     case "summary-xlsx": case "summary-pdf":
-      exportProjectList(summaryScope(), action === "summary-xlsx" ? "xlsx" : "pdf", summaryTeam === "Outsource", ({"":"All", Personal:"Private"})[summaryTeam] ?? summaryTeam);
+      exportSummary(action === "summary-xlsx" ? "xlsx" : "pdf");
       break;
     case "cal-prev": case "cal-next": {
       const base = new Date(Number(calMonth.slice(0,4)), Number(calMonth.slice(5,7)) - 1 + (action === "cal-prev" ? -1 : 1), 1, 12);

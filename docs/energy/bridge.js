@@ -26,6 +26,11 @@
       // bỏ dự án trống chưa đặt tên mà app tự tạo
       return rows.filter(r => r && (r.name || r.filled));
     },
+    // Export của trang Energy: file Excel theo template
+    async exportPage(format) {
+      await ready;
+      if (format === 'xlsx') document.querySelector('#btnExport').click();
+    },
     async add({ name }) {
       await ready;
       const content = blank();

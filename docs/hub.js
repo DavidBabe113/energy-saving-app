@@ -7,6 +7,7 @@ const Hub = (() => {
   const key = name => String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const num = (v, digits = 1) => Number(v).toLocaleString('en-US', { maximumFractionDigits: digits });
   const dmy = iso => (iso ? iso.split('-').reverse().join('/') : '-');
+  let exporter = () => {};
   let rows = [], shownRows = [], run = 0, tool, team = 'GreenViet', teams = [];
   const teamOf = r => r.ts?.team || 'GreenViet';
   const statusOf = t => !t ? ['-', ''] : !t.count ? ['No tasks', ''] : t.done === t.count ? ['Done', 'ok'] : t.late ? ['Late', 'bad'] : t.done || t.hours ? ['In progress', 'doing'] : ['Not started', ''];
@@ -147,8 +148,7 @@ const Hub = (() => {
       (await tool('timesheet')).setPaid(r.ts.id, pick.value === 'paid');
       await refresh();
     });
-    $('#hubXlsx').addEventListener('click', () => exportList('xlsx').catch(fail));
-    $('#hubPdf').addEventListener('click', () => exportList('pdf').catch(fail));
+    exporter = format => exportList(format).catch(fail);
     $('#hubDialog select[name=type]').addEventListener('change', event => { $('#ratingRow').hidden = event.target.value !== 'LEED BD+C'; });
     $('#hubNew').addEventListener('click', () => newProject().catch(fail));
     $('#hubDialog form').addEventListener('submit', event => {
@@ -165,5 +165,5 @@ const Hub = (() => {
     });
   }
 
-  return { init, setTeam: next => { team = next; draw(); }, refresh: () => refresh().catch(err => message(err.message)) };
+  return { init, exportCurrent: format => exporter(format), setTeam: next => { team = next; draw(); }, refresh: () => refresh().catch(err => message(err.message)) };
 })();

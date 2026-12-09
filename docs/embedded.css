@@ -4,9 +4,9 @@
   :root.embedded .sidebar .brand, :root.embedded #theme-btn { display:none; }
   :root.embedded .sidebar { height:48px; }
   :root.embedded .history { top:60px; }
-  :root.embedded #nav, :root.embedded #team-filter { display:none; }
+  :root.embedded details.menu, :root.embedded #nav, :root.embedded #team-filter { display:none; }
   /* Energy Saving: tạo / xoá / danh sách dự án nằm ở tab Projects chung */
-  :root.embedded body > header .tab[data-tab="projects"], :root.embedded #btnNew, :root.embedded #btnDelete { display:none; }
+  :root.embedded body > header .tab[data-tab="projects"], :root.embedded #btnExport, :root.embedded #btnNew, :root.embedded #btnDelete { display:none; }
   :root.embedded body > header h1 { display:none; }
   :root.embedded body > header { padding-block:6px; }
 }

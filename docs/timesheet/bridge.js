@@ -50,6 +50,12 @@
     },
     open: id => openProject(id),
     // xuất danh sách dự án đang hiện ra Excel hoặc PDF (kèm tiền khi withCost)
+    // Export của trang đang mở: trang dự án -> dự án đó, Summary -> Summary, còn lại -> nhật ký giờ
+    exportPage(format) {
+      const project = page === 'project' ? find(projectId) : null;
+      if (project) { if (format === 'xlsx') exportExcel(project, project.tasks, 'project'); else printReport(project, project.tasks); return true; }
+      return page === 'summary' ? exportSummary(format) : exportHoursLog(format);
+    },
     exportProjects: (ids, format, withCost, label) => exportProjectList(ids.map(find).filter(Boolean), format, withCost, label),
     // loại dự án đang xem (chung cho cả khung): lọc Summary, Gantt và danh sách dự án của Timesheet
     setTeam(name) { const value = name === 'All' ? '' : name; summaryTeam = value; projectFilter.team = value; summaryProject = ''; render(); },
