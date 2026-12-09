@@ -40,3 +40,34 @@ html:root[data-theme] #side .tile.on,html:root[data-theme] #side .stab.on{backgr
 html:root[data-theme] #side .btn.pri{background:var(--ink);color:var(--accent-ink);justify-content:center}
 html:root[data-theme] #side .btn.pri:hover{background:var(--blue);color:#fff}
 html:root[data-theme] #side .tile svg{width:18px;height:18px}
+/* tiêu đề trang giống List Project */
+html:root[data-theme] .pghd h1,html:root[data-theme] h1{font:900 clamp(30px,3.6vw,44px)/1.05 var(--font-display);letter-spacing:-1px;text-transform:none;color:var(--ink)}
+html:root[data-theme] .phh{font:800 12px var(--font-body);letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+/* thẻ: Summary, tổng quan, tools, bảng điểm */
+html:root[data-theme] .pgsum .c,html:root[data-theme] .pgcard,html:root[data-theme] .ttrow,html:root[data-theme] .toolcard,html:root[data-theme] .tcell,html:root[data-theme] .scver{background:var(--surface);border:0;border-radius:12px;box-shadow:none;transition:transform .35s ease,box-shadow .35s ease}
+html:root[data-theme] .pgsum .c:hover,html:root[data-theme] .pgcard:hover,html:root[data-theme] .toolcard:not(.off):hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(0,0,0,.1)}
+html:root[data-theme] .pgcard.cur{box-shadow:inset 0 0 0 1.5px var(--ink)}
+html:root[data-theme] .pgcard .t1 b{font:800 17px/1.25 var(--font-display);letter-spacing:0}
+html:root[data-theme] .pgsum .c b{font-weight:800}
+/* bộ lọc: tab gạch chân */
+html:root[data-theme] .hfilter{gap:4px}
+html:root[data-theme] .hfilter button{position:relative;background:transparent;border:0;border-radius:0;color:var(--ink);font:600 14px var(--font-body);padding:7px 10px 9px}
+html:root[data-theme] .hfilter button::after{content:"";position:absolute;left:10px;right:10px;bottom:2px;height:2px;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .3s ease}
+html:root[data-theme] .hfilter button:hover::after,html:root[data-theme] .hfilter button.on::after{transform:scaleX(1)}
+html:root[data-theme] .hfilter button.on{background:transparent;color:var(--ink)}
+/* nút + tròn viền đen, nút xóa viền xám đổi đỏ khi rê chuột */
+html:root[data-theme] #bProj,html:root[data-theme] #hamb{background:transparent;color:var(--ink);border:1px solid var(--ink);border-radius:999px;min-width:36px;padding:4px 12px}
+html:root[data-theme] #bProj:hover,html:root[data-theme] #hamb:hover{background:var(--ink);color:var(--accent-ink)}
+html:root[data-theme] .btn.danger,html:root[data-theme] #side .btn.danger{background:transparent;color:var(--muted);border:1px solid var(--line)}
+html:root[data-theme] .btn.danger:hover{background:#e5484d;border-color:#e5484d;color:#fff}
+html:root[data-theme] .btn[disabled]{opacity:.4}
+/* ô nhập */
+html:root[data-theme] .f2 input,html:root[data-theme] .f2 select,html:root[data-theme] .f2 textarea,html:root[data-theme] .tkq,html:root[data-theme] .tkfs,html:root[data-theme] .sheet input[type=text]{background:var(--paper);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-family:var(--font-body)}
+html:root[data-theme] .toolcard b,html:root[data-theme] .f2,html:root[data-theme] table{font-family:var(--font-body)}
+html:root[data-theme] .tcell.inc{background:var(--surface);box-shadow:inset 0 0 0 1.5px #30a46c}
+/* các nhóm nút chọn (Tất cả / Mới / Đang làm...) thành tab gạch chân */
+html:root[data-theme] .tabs,html:root[data-theme] .plseg,html:root[data-theme] .seg2{background:transparent;border-radius:0;padding:0;box-shadow:none;gap:4px}
+html:root[data-theme] .tabs button,html:root[data-theme] .plseg button,html:root[data-theme] .seg2 button{position:relative;flex:none;background:transparent;border:0;border-radius:0;color:var(--ink);font:600 14px var(--font-body);padding:7px 10px 9px;box-shadow:none}
+html:root[data-theme] .tabs button::after,html:root[data-theme] .plseg button::after,html:root[data-theme] .seg2 button::after{content:"";position:absolute;left:10px;right:10px;bottom:2px;height:2px;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .3s ease}
+html:root[data-theme] .tabs button:hover::after,html:root[data-theme] .plseg button:hover::after,html:root[data-theme] .tabs button.on::after,html:root[data-theme] .plseg button.on::after,html:root[data-theme] .seg2 button.on::after{transform:scaleX(1)}
+html:root[data-theme] .tabs button.on,html:root[data-theme] .plseg button.on,html:root[data-theme] .seg2 button.on{background:transparent;color:var(--ink)}

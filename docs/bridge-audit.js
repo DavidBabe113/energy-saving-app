@@ -15,7 +15,7 @@
 
   // gỡ Task Tracker và Meeting Notes khỏi app
   const style = document.createElement('style');
-  style.textContent = '#tabTT,#bToolsS,#setTabs [data-t="mt"]{display:none!important}';
+  style.textContent = '#tabTT,#bToolsS,#bIssueS,#bLibS,#setTabs [data-t="mt"]{display:none!important}';
   document.head.appendChild(style);
   ready.then(() => {
     const draw = G.getRenderTools();

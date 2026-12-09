@@ -60,9 +60,8 @@ const Hub = (() => {
       const i = rows.indexOf(r);
       return `<tr data-i="${i}"${{ ok: ' class="done"', doing: ' class="doing"', bad: ' class="late"' }[statusOf(t)[1]] || ''}><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.code || '-')}</td><td>${esc(t?.type || e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
         + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<span class="st ${t.paid ? 'ok' : 'doing'}">${t.paid ? 'Paid' + (t.paidDate ? ' ' + dmy(t.paidDate) : '') : 'Unpaid'}</span>` : '-'}</td>` : '')
-        + `<td>${e ? esc(e.revision) + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
-        + `<td class="n">${e && e.base ? num(e.saving * 100) + '%' : '-'}</td><td class="n">${e ? esc(e.points) : '-'}</td>`
-        + `<td>${r.om ? 'Report' : '-'}</td><td class="n">${r.sc ? esc(r.sc.points) + ' pts' + (r.sc.level ? ' · ' + esc(r.sc.level) : '') : '-'}</td>`
+        + `<td>${e ? esc(e.revision) + (e.base ? ` · ${num(e.saving * 100)}%` : '') + (e.points && e.points !== '-' ? ` · ${esc(e.points)} pts` : '') + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
+        + `<td>${[r.om ? 'Report' : '', r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : ''].filter(Boolean).join(' · ') || '-'}</td>`
         + `<td class="acts"><button data-act="timesheet" class="${t ? 'on' : ''}">${t ? 'Timesheet' : '+ Timesheet'}</button>`
         + `<button data-act="energy" class="${e ? 'on' : ''}">${e ? 'Energy' : '+ Energy'}</button>`
         + `<button data-act="om" class="${r.om ? 'on' : ''}">${r.om ? 'LEED O&M' : '+ LEED O&M'}</button>`
@@ -70,7 +69,7 @@ const Hub = (() => {
         + `<button data-act="rename" class="icon" title="Rename">✎</button><button data-act="delete" class="icon" title="Delete">✕</button></td></tr>`;
     }).join('');
     $('#hubTable').innerHTML = shown.length
-      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy rev</th><th>% Saving</th><th>Points</th><th>O&amp;M</th><th>Scorecard</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
+      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy</th><th>O&amp;M · Scorecard</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
       : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click + to add one.'}</p>`;
   }
 

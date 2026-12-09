@@ -67,7 +67,7 @@
     .card b { font-size:28px; font-weight:800; }
     .sheet { background:var(--card); border-radius:12px; overflow:auto; }
     table { width:100%; border-collapse:collapse; font-size:14px; }
-    th, td { padding:11px 12px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+    th, td { padding:11px 9px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
     th { font-size:12.5px; color:var(--muted); font-weight:600; }
     td.n { font-variant-numeric:tabular-nums; }
     td.name { white-space:normal; min-width:200px; }
@@ -80,7 +80,8 @@
     :root[data-theme="dark"] tbody tr.doing > td { background:#10243f; }
     :root[data-theme="dark"] tbody tr.late > td { background:#3a1715; }
     td small { color:var(--muted); }
-    .acts button { border:1px solid var(--line); padding:5px 13px; margin-right:6px; font-size:13px; color:var(--muted); }
+    .acts button { border:1px solid var(--line); padding:5px 13px; margin:0 6px 6px 0; font-size:13px; color:var(--muted); }
+    td.acts { white-space:normal; min-width:230px; }
     .acts button.on { border-color:var(--ink); color:var(--ink); }
     .acts button:hover { background:var(--ink); color:var(--invert); border-color:var(--ink); }
     .acts button.icon { border:0; padding:5px 9px; }
