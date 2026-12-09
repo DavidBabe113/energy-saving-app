@@ -6,8 +6,8 @@
   <title>GreenViet Workspace</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23000'/%3E%3Ctext x='32' y='45' font-size='38' font-family='Segoe UI,Arial' font-weight='800' text-anchor='middle' fill='%23fff'%3EG%3C/text%3E%3C/svg%3E">
   <style>
-    :root { --bg:#fff; --ink:#000; --invert:#fff; --line:#e4e4e7; --field:#ececef; }
-    :root[data-theme="dark"] { --bg:#000; --ink:#fff; --invert:#000; --line:#2c2c30; --field:#27272b; color-scheme:dark; }
+    :root { --bg:#fff; --ink:#000; --invert:#fff; --line:#e4e4e7; --field:#ececef; --card:#f6f6f7; --paper:#fff; --muted:#636366; --band-a:#dcebea; --band-b:#e6ecfb; --band-c:#f3ecfa; }
+    :root[data-theme="dark"] { --bg:#000; --ink:#fff; --invert:#000; --line:#2c2c30; --field:#27272b; --card:#161618; --paper:#1c1c1f; --muted:#a1a1a6; --band-a:#0b1d1c; --band-b:#0d1330; --band-c:#1a1026; color-scheme:dark; }
     * { box-sizing:border-box; }
     html, body { height:100%; margin:0; }
     body { display:flex; flex-direction:column; background:var(--bg); color:var(--ink); font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
@@ -26,6 +26,45 @@
     iframe.enter { animation:rise .6s cubic-bezier(.2,.7,.2,1) backwards; }
     @keyframes rise { from { opacity:0; translate:0 24px; } }
     @media (prefers-reduced-motion:reduce) { iframe.enter { animation:none; } }
+    #hub { position:absolute; inset:0; overflow:auto; padding:28px 24px 60px; }
+    #hub[hidden] { display:none; }
+    #hub::before { content:""; position:fixed; inset:57px 0 auto 0; height:55vh; z-index:-1; pointer-events:none; background:linear-gradient(115deg, var(--band-a), var(--band-b) 38%, var(--band-c) 66%, var(--band-a)); background-size:260% 100%; -webkit-mask-image:linear-gradient(#000 25%, transparent); mask-image:linear-gradient(#000 25%, transparent); animation:band 18s ease-in-out infinite alternate; }
+    @keyframes band { from { background-position:0% 50%; } to { background-position:100% 50%; } }
+    .head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
+    h1 { margin:0 auto 0 0; font-size:clamp(32px,4vw,48px); font-weight:900; letter-spacing:-1px; }
+    input, select { font:inherit; font-size:14px; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+    #hubSearch { width:260px; border-radius:999px; background:var(--field); border-color:transparent; }
+    .pill { border:1px solid var(--ink); padding:8px 18px; }
+    .pill:hover { background:var(--ink); color:var(--invert); }
+    .pill.main { background:var(--ink); color:var(--invert); }
+    .pill.main:hover { background:#2189ff; border-color:#2189ff; color:#fff; }
+    #hubTotals { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:14px; }
+    .card { background:var(--card); border-radius:12px; padding:18px 20px; transition:transform .35s, box-shadow .35s; animation:rise .7s cubic-bezier(.2,.7,.2,1) backwards; }
+    .card:hover { transform:translateY(-4px); box-shadow:0 14px 30px rgba(0,0,0,.1); }
+    .card span { display:block; font-size:13px; color:var(--muted); }
+    .card b { font-size:28px; font-weight:800; }
+    .sheet { background:var(--card); border-radius:12px; overflow:auto; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { padding:11px 12px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+    th { font-size:12.5px; color:var(--muted); font-weight:600; }
+    td.n { font-variant-numeric:tabular-nums; }
+    td.name { white-space:normal; min-width:200px; }
+    tbody tr { cursor:pointer; }
+    tbody tr:hover { background:var(--paper); }
+    td small { color:var(--muted); }
+    .acts button { border:1px solid var(--line); padding:5px 13px; margin-right:6px; font-size:13px; color:var(--muted); }
+    .acts button.on { border-color:var(--ink); color:var(--ink); }
+    .acts button:hover { background:var(--ink); color:var(--invert); border-color:var(--ink); }
+    .acts button.icon { border:0; padding:5px 9px; }
+    .empty { padding:30px; text-align:center; color:var(--muted); }
+    #hubNote { margin:0 0 12px; padding:10px 14px; border-radius:8px; background:#fff1d6; color:#7a4f00; font-size:14px; }
+    dialog { border:0; border-radius:16px; padding:22px; width:420px; max-width:calc(100% - 24px); background:var(--paper); color:var(--ink); box-shadow:0 30px 80px rgba(0,0,0,.3); }
+    dialog::backdrop { background:rgba(0,0,0,.4); }
+    dialog form { display:grid; gap:12px; }
+    dialog h2 { margin:0; font-size:20px; }
+    dialog label { display:grid; gap:5px; font-size:14px; font-weight:600; }
+    dialog label.check { display:flex; align-items:center; gap:8px; font-weight:400; }
+    dialog .foot { display:flex; justify-content:flex-end; gap:10px; }
     @media print { .top { display:none; } }
   </style>
 </head>
@@ -33,15 +72,42 @@
   <header class="top">
     <div class="brand"><i>G</i>GREENVIET</div>
     <nav role="tablist" aria-label="Apps">
+      <button type="button" role="tab" data-app="projects">Projects</button>
       <button type="button" role="tab" data-app="timesheet">Timesheet</button>
       <button type="button" role="tab" data-app="energy">Energy Saving</button>
     </nav>
     <button type="button" id="theme" aria-label="Light or dark mode"></button>
   </header>
-  <div class="stage" id="stage"></div>
+  <div class="stage" id="stage">
+    <section id="hub" hidden>
+      <div class="head">
+        <h1>Projects</h1>
+        <input type="search" id="hubSearch" placeholder="Search name, code, service" aria-label="Search projects">
+        <button type="button" class="pill main" id="hubNew">+ New project</button>
+      </div>
+      <p id="hubNote" hidden></p>
+      <div id="hubTotals"></div>
+      <div class="sheet" id="hubTable"></div>
+    </section>
+  </div>
+  <dialog id="hubDialog">
+    <form method="dialog">
+      <h2>New project</h2>
+      <label>Project name<input name="name" maxlength="140" required></label>
+      <label>Project code<input name="code" maxlength="30"></label>
+      <label>Service<select name="type"></select></label>
+      <label>Team<select name="team"></select></label>
+      <label class="check"><input type="checkbox" name="useTimesheet" checked> Track hours in Timesheet</label>
+      <label class="check"><input type="checkbox" name="useEnergy" checked> Calculate in Energy Saving</label>
+      <div class="foot"><button class="pill" value="cancel" formnovalidate>Cancel</button><button class="pill main" value="ok">Create</button></div>
+    </form>
+  </dialog>
+  <script src="hub.js"></script>
   <script>
     'use strict';
-    const APPS = { timesheet: 'Timesheet', energy: 'Energy Saving' };
+    const APPS = { projects: 'Projects', timesheet: 'Timesheet', energy: 'Energy Saving' };
+    const TOOLS = ['timesheet', 'energy'];
+    const loading = {};
     const KEYS = ['gv-theme', 'greenviet.timesheet.theme', 'gv-energy-theme'];
     const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
     const write = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage blocked */ } };
@@ -60,24 +126,32 @@
       });
     }
 
-    // mỗi phần được nạp lần đầu khi mở, sau đó giữ nguyên để không mất dữ liệu đang gõ
-    function show(name) {
-      if (!APPS[name]) name = APPS[read('gv-app')] ? read('gv-app') : 'timesheet';
-      if (!frames[name]) {
+    // mỗi công cụ nạp một lần rồi giữ nguyên để không mất dữ liệu đang gõ
+    function tool(name) {
+      return loading[name] ||= new Promise(resolve => {
         const frame = document.createElement('iframe');
         frame.title = APPS[name];
         frame.name = name;
+        frame.hidden = true;
         frame.addEventListener('load', () => {
           const root = frame.contentDocument.documentElement;
           root.dataset.theme = theme;
           // đổi chế độ trong Settings của từng phần thì cả khung đổi theo
           new MutationObserver(() => { if (root.dataset.theme !== theme) setTheme(root.dataset.theme); })
             .observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+          resolve(frame.contentWindow.gvBridge);
         });
         frame.src = name + '/';
         document.querySelector('#stage').appendChild(frame);
         frames[name] = frame;
-      }
+      });
+    }
+
+    function show(name) {
+      if (!APPS[name]) name = 'projects';
+      if (TOOLS.includes(name)) tool(name);
+      const hub = document.querySelector('#hub');
+      hub.hidden = name !== 'projects';
       Object.entries(frames).forEach(([key, frame]) => {
         const hide = key !== name;
         frame.classList.toggle('enter', !hide && frame.hidden);
@@ -85,14 +159,16 @@
       });
       document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.app === name));
       document.title = APPS[name] + ' - GreenViet Workspace';
-      write('gv-app', name);
       if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+      if (name === 'projects') Hub.refresh();
     }
+    window.gvShow = show;
 
     setTheme(theme);
     document.querySelector('#theme').addEventListener('click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
     document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.app)));
     window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+    Hub.init(tool, show);
     show(location.hash.slice(1));
   </script>
 </body>

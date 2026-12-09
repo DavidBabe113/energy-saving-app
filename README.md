@@ -5,7 +5,7 @@ App tính nhanh % tiết kiệm năng lượng và điểm LEED (kèm ước tí
 ## Dùng ngay trên web (không cần cài)
 **https://davidbabe113.github.io/energy-saving-app/**
 
-Một app gồm hai phần, chuyển bằng tab trên cùng: **Timesheet** và **Energy Saving**.
+Tab **Projects** quản lý toàn bộ dự án (tạo, đổi tên, xoá, xem tổng). **Timesheet** và **Energy Saving** là công cụ mở từ từng dự án; dự án trùng tên ở hai công cụ được gộp một dòng.
 
 ### Energy Saving
 - Dự án được lưu trong trình duyệt trên máy của bạn, không gửi đi đâu. Xoá dữ liệu trình duyệt là mất, nên bấm **Backup** để lưu file dự phòng (**Import** để mở lại).

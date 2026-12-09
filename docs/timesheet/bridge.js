@@ -1,0 +1,53 @@
+/* Cầu nối để tab Projects (khung chung) đọc và thao tác dự án của Timesheet */
+'use strict';
+(() => {
+  const find = id => state.projects.find(p => p.id === id);
+  const done = () => { render(); return true; };
+
+  window.gvBridge = {
+    types: () => TYPES.map(value => ({ value, label: typeLabel(value) })),
+    teams: () => TEAMS,
+    list: () => state.projects.map(p => {
+      const s = projectStats(p);
+      return { id: p.id, name: p.name, code: p.code, type: typeLabel(p.type), team: p.team || 'GreenViet', deadline: p.deadline || '', done: s.done, count: s.count, late: s.late, hours: s.total / 100 };
+    }),
+    add({ name, code, type, team }) {
+      const id = newId();
+      const ok = save(data => {
+        const project = { id, code, name, type: TYPES.includes(type) ? type : 'Khác', team: team || 'GreenViet', deadline: '', priority: '', tasks: [] };
+        project.tasks = templateItems(templateKey(project.type, project.team)).map(newTask);
+        data.projects.push(project);
+      });
+      if (ok) done();
+      return ok ? id : null;
+    },
+    rename: (id, name) => save(data => { data.projects.find(p => p.id === id).name = name; }) && done(),
+    // trả về chữ báo lý do nếu không xoá được
+    remove(id) {
+      const ids = new Set(find(id).tasks.map(t => t.id));
+      const used = record => [...record.regular, ...record.ot].some(row => ids.has(row.taskId));
+      if (Object.values(state.weeks).some(used) || Object.values(drafts).some(used) || state.plans.some(p => ids.has(p.taskId))) {
+        return 'Timesheet keeps this project because it has logged or planned time.';
+      }
+      const ok = save(data => {
+        data.projects = data.projects.filter(p => p.id !== id);
+        data.recent = data.recent.filter(x => !ids.has(x));
+        data.favorites = data.favorites.filter(x => !ids.has(x));
+      });
+      if (!ok) return 'Timesheet could not delete the project.';
+      if (projectId === id) { projectId = ''; page = 'timesheet'; }
+      done();
+      return '';
+    },
+    open: id => openProject(id),
+  };
+
+  // danh sách dự án nằm ở tab Projects chung
+  document.addEventListener('click', event => {
+    if (!event.target.closest('[data-action="project-list"]')) return;
+    event.stopImmediatePropagation();
+    page = 'timesheet';
+    render();
+    parent.gvShow?.('projects');
+  }, true);
+})();

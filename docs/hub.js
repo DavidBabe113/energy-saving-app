@@ -1,0 +1,139 @@
+/* Tab Projects: quản lý toàn bộ dự án; Timesheet và Energy Saving là công cụ của từng dự án.
+   Dự án trùng tên ở hai công cụ được gộp thành một dòng. */
+'use strict';
+const Hub = (() => {
+  const $ = sel => document.querySelector(sel);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const key = name => String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const num = (v, digits = 1) => Number(v).toLocaleString('en-US', { maximumFractionDigits: digits });
+  const dmy = iso => (iso ? iso.split('-').reverse().join('/') : '-');
+  let rows = [], run = 0, tool;
+
+  async function refresh() {
+    const mine = ++run;
+    const [ts, en] = await Promise.all([tool('timesheet'), tool('energy')]);
+    const timesheet = ts.list(), energy = await en.list();
+    if (mine !== run) return;
+    const map = new Map();
+    const row = (name, fallback) => {
+      const k = key(name) || fallback;
+      if (!map.has(k)) map.set(k, { key: k, name: String(name || '').trim(), ts: null, energy: [] });
+      return map.get(k);
+    };
+    timesheet.forEach(p => {
+      let r = row(p.name, 'ts:' + p.id);
+      // hai dự án Timesheet trùng tên: giữ mỗi dự án một dòng
+      if (r.ts) map.set('ts:' + p.id, r = { key: 'ts:' + p.id, name: p.name, ts: null, energy: [] });
+      r.ts = p;
+    });
+    energy.sort((a, b) => b.modified - a.modified).forEach(p => row(p.name, 'en:' + p.id).energy.push(p));
+    rows = [...map.values()].sort((a, b) => (a.name || '~').localeCompare(b.name || '~'));
+    draw();
+  }
+
+  function draw() {
+    const search = key($('#hubSearch').value);
+    const shown = rows.filter(r => key(`${r.name} ${r.ts?.code || ''} ${r.ts?.type || ''} ${r.energy[0]?.type || ''}`).includes(search));
+    const total = f => shown.reduce((s, r) => s + (f(r) || 0), 0);
+    const card = (label, value) => `<div class="card"><span>${label}</span><b>${value}</b></div>`;
+    $('#hubTotals').innerHTML = card('Projects', shown.length)
+      + card('Hours logged', num(total(r => r.ts?.hours), 2) + ' h')
+      + card('Tasks done', `${total(r => r.ts?.done)} / ${total(r => r.ts?.count)}`)
+      + card('Overdue tasks', total(r => r.ts?.late))
+      + card('With energy calculation', shown.filter(r => r.energy.length).length);
+    const body = shown.map(r => {
+      const t = r.ts, e = r.energy[0];
+      const i = rows.indexOf(r);
+      return `<tr data-i="${i}"><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.code || '-')}</td><td>${esc(t?.type || e?.type || '-')}</td>`
+        + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.hours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>`
+        + `<td>${e ? esc(e.revision) + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
+        + `<td class="n">${e && e.base ? num(e.saving * 100) + '%' : '-'}</td><td class="n">${e ? esc(e.points) : '-'}</td>`
+        + `<td class="acts"><button data-act="timesheet" class="${t ? 'on' : ''}">${t ? 'Timesheet' : '+ Timesheet'}</button>`
+        + `<button data-act="energy" class="${e ? 'on' : ''}">${e ? 'Energy' : '+ Energy'}</button>`
+        + `<button data-act="rename" class="icon" title="Rename">✎</button><button data-act="delete" class="icon" title="Delete">✕</button></td></tr>`;
+    }).join('');
+    $('#hubTable').innerHTML = shown.length
+      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Tasks done</th><th>Hours</th><th>Deadline</th><th>Energy rev</th><th>% Saving</th><th>Points</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
+      : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click “+ New project” to start.'}</p>`;
+  }
+
+  const message = text => { $('#hubNote').textContent = text; $('#hubNote').hidden = !text; };
+  const nextCode = () => {
+    const used = new Set(rows.map(r => r.ts?.code));
+    let n = rows.length + 1;
+    while (used.has('P' + String(n).padStart(3, '0'))) n++;
+    return 'P' + String(n).padStart(3, '0');
+  };
+
+  async function newProject() {
+    const ts = await tool('timesheet');
+    const dlg = $('#hubDialog'), form = dlg.querySelector('form');
+    form.reset();
+    form.type.innerHTML = ts.types().map(t => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('');
+    form.team.innerHTML = ts.teams().map(t => `<option>${esc(t)}</option>`).join('');
+    form.code.placeholder = nextCode();
+    dlg.showModal();
+  }
+
+  async function create(form) {
+    const name = form.name.value.trim().replace(/\s+/g, ' ');
+    if (!name) return;
+    if (rows.some(r => key(r.name) === key(name))) { message(`"${name}" already exists.`); return; }
+    const info = { name, code: form.code.value.trim() || nextCode(), type: form.type.value, team: form.team.value };
+    if (form.useTimesheet.checked || !form.useEnergy.checked) (await tool('timesheet')).add(info);
+    if (form.useEnergy.checked) await (await tool('energy')).add(info);
+    message('');
+    await refresh();
+  }
+
+  async function act(r, what, show) {
+    message('');
+    const name = r.name || '(untitled)';
+    if (what === 'timesheet') {
+      const ts = await tool('timesheet');
+      const id = r.ts?.id || ts.add({ name, code: nextCode(), type: '', team: 'GreenViet' });
+      if (!id) return;
+      show('timesheet');
+      ts.open(id);
+    } else if (what === 'energy') {
+      const en = await tool('energy');
+      show('energy');
+      if (r.energy[0]) await en.open(r.energy[0].id); else await en.add({ name });
+    } else if (what === 'rename') {
+      const next = (prompt('Project name', r.name) || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+      if (!next || next === r.name) return;
+      if (rows.some(x => x !== r && key(x.name) === key(next))) { message(`"${next}" already exists.`); return; }
+      if (r.ts) (await tool('timesheet')).rename(r.ts.id, next);
+      for (const p of r.energy) await (await tool('energy')).rename(p.id, next);
+      await refresh();
+    } else if (what === 'delete') {
+      const parts = [r.ts && 'Timesheet tasks', r.energy.length && `${r.energy.length} energy calculation(s)`].filter(Boolean).join(' and ');
+      if (!confirm(`Delete "${name}" (${parts})? This cannot be undone.`)) return;
+      const kept = r.ts ? (await tool('timesheet')).remove(r.ts.id) : '';
+      // còn giờ công thì giữ lại cả dự án, không xoá một nửa
+      if (kept) { message(kept + ' Nothing was deleted.'); return; }
+      for (const p of r.energy) await (await tool('energy')).remove(p.id);
+      await refresh();
+    }
+  }
+
+  function init(getTool, show) {
+    tool = getTool;
+    const fail = err => message(err.message);
+    $('#hubSearch').addEventListener('input', draw);
+    $('#hubNew').addEventListener('click', () => newProject().catch(fail));
+    $('#hubDialog form').addEventListener('submit', event => {
+      if (event.submitter?.value === 'ok') create(event.target).catch(fail);
+    });
+    $('#hubTable').addEventListener('click', event => {
+      const button = event.target.closest('button[data-act]');
+      const line = event.target.closest('tr[data-i]');
+      if (!line) return;
+      const r = rows[Number(line.dataset.i)];
+      // bấm vào dòng: mở công cụ đang có dữ liệu
+      act(r, button ? button.dataset.act : r.ts ? 'timesheet' : 'energy', show).catch(fail);
+    });
+  }
+
+  return { init, refresh: () => refresh().catch(err => message(err.message)) };
+})();
