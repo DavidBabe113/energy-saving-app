@@ -44,6 +44,7 @@ const VI = {
   'Projects': 'Dự án', 'PROJECT LIST': 'DANH SÁCH DỰ ÁN', 'Search project...': 'Tìm dự án...', '{n} projects': '{n} dự án',
   'Last saved': 'Lưu lần cuối', 'Energy saved (kWh)': 'Điện tiết kiệm (kWh)', 'Overall % Saving': '% Saving tổng', 'Filled': 'Đã điền', 'Updated to {rev}': 'Đã cập nhật lên {rev}', '+{n} older': '+{n} bản cũ', 'Hide older': 'Ẩn bản cũ', 'Empty': 'Chưa điền', 'Energy filled': 'Đã điền Energy', 'Solar filled': 'Đã điền Solar', 'Open': 'Mở', 'Opened': 'Đang mở', 'No project found': 'Không tìm thấy dự án', 'Sort by this column': 'Sắp xếp theo cột này',
   'Cannot read this project file': 'Không đọc được file dự án này',
+  'Delete project "{name}"? This cannot be undone.': 'Xoá dự án "{name}"? Không khôi phục được.',
   // lưu, export
   'Saving...': 'Đang lưu...', 'Saved {time}': 'Đã lưu {time}', 'NOT saved (is the app closed?): {error}': 'KHÔNG lưu được (app đã tắt?): {error}',
   '(untitled)': '(chưa đặt tên)', 'Not a valid project file': 'File không đúng định dạng dự án',

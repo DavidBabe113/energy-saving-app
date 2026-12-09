@@ -1,0 +1,113 @@
+/* Giao diện theo phong cách trang samsung.com: nền trắng, dải chuyển màu nhạt, nút bo tròn đen,
+   thẻ phẳng phóng nhẹ khi rê chuột, nội dung trượt lên khi cuộn.
+   Muốn quay về giao diện cũ: bỏ dòng <link href="theme.css"> trong index.html. */
+:root {
+  --bg: #ffffff; --surface: #f6f6f7; --surface-hover: #f2f3f5; --paper: #ffffff;
+  --ink: #000000; --ink-invert: #ffffff; --text: #000000; --muted: #636366;
+  --line: #e4e4e7; --field: #ececef; --blue: #2189ff; --shadow: none;
+  --band-a: #dcebea; --band-b: #e6ecfb; --band-c: #f3ecfa;
+}
+:root[data-theme="dark"] {
+  --bg: #000000; --surface: #161618; --surface-hover: #1d1d20; --paper: #1c1c1f;
+  --ink: #ffffff; --ink-invert: #000000; --text: #ffffff; --muted: #a1a1a6;
+  --line: #2c2c30; --field: #27272b; --shadow: none;
+  --band-a: #0b1d1c; --band-b: #0d1330; --band-c: #1a1026;
+}
+:root[data-theme="light"], :root[data-theme="dark"] { background: var(--bg); }
+body { font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+
+/* dải chuyển màu nhạt trôi chậm ở đầu trang */
+body::before, :root[data-theme="dark"] body::before {
+  inset: 0 0 auto 0; height: 62vh; opacity: 1;
+  background: linear-gradient(115deg, var(--band-a), var(--band-b) 38%, var(--band-c) 66%, var(--band-a));
+  background-size: 260% 100%;
+  -webkit-mask-image: linear-gradient(#000 25%, transparent); mask-image: linear-gradient(#000 25%, transparent);
+  animation: band 18s ease-in-out infinite alternate;
+}
+@keyframes band { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+
+/* header trắng phẳng, mục đang chọn gạch chân */
+header, :root[data-theme="dark"] header { background: var(--bg); border-bottom: 1px solid var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; padding: 12px 24px; }
+h1, :root[data-theme="dark"] h1 { background: none; color: var(--ink); font-size: 17px; font-weight: 900; letter-spacing: 1.2px; }
+nav, :root[data-theme="dark"] nav { background: transparent; padding: 0; gap: 4px; }
+.tab, .tab:hover, .tab.active, .tab.active:hover, :root[data-theme="dark"] .tab, :root[data-theme="dark"] .tab:hover,
+:root[data-theme="dark"] .tab.active, :root[data-theme="dark"] .tab.active:hover {
+  position: relative; background: transparent; box-shadow: none; border: 0; border-radius: 0; color: var(--ink); font-weight: 600; font-size: 14px; padding: 7px 10px 9px;
+}
+.tab::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform .3s ease; }
+.tab:hover::after, .tab.active::after { transform: scaleX(1); }
+#projectBar { border-top: 1px solid var(--line); }
+
+/* nút bo tròn viền đen; nút chính nền đen */
+button, :root[data-theme="dark"] button { background: transparent; color: var(--ink); border: 1px solid var(--ink); border-radius: 999px; box-shadow: none; font-weight: 600; transition: background .25s, color .25s, transform .15s; }
+button:hover, :root[data-theme="dark"] button:hover { background: var(--ink); color: var(--ink-invert); box-shadow: none; }
+.primary, .primary:hover, .primary.save, .primary.save:hover, :root[data-theme="dark"] .primary, :root[data-theme="dark"] .primary.save { background: var(--ink); color: var(--ink-invert); border: 1px solid var(--ink); box-shadow: none; }
+.primary:hover, .primary.save:hover, :root[data-theme="dark"] .primary:hover, :root[data-theme="dark"] .primary.save:hover { background: var(--blue); border-color: var(--blue); color: #fff; filter: none; }
+td.tools button, td.tools button:hover, :root[data-theme="dark"] td.tools button { border: 0; color: var(--muted); background: transparent; }
+td.tools button:hover { background: var(--field); color: var(--ink); }
+td.tools button[data-act="add"] { color: var(--blue); }
+tfoot td.add button { background: var(--ink); color: var(--ink-invert); border-color: var(--ink); }
+#btnRevision { color: var(--ink); }
+#btnRevision:hover { color: var(--ink-invert); }
+#viewMenu button, :root[data-theme="dark"] #viewMenu button { border: 0; color: var(--ink); }
+#viewMenu button:hover, #viewMenu button.on, :root[data-theme="dark"] #viewMenu button:hover { background: var(--ink); color: var(--ink-invert); }
+#viewMenu, :root[data-theme="dark"] #viewMenu { background: var(--paper); border-radius: 12px; box-shadow: 0 18px 40px rgba(0, 0, 0, .16); }
+
+.project select, #typeFilter, .logbar input { background-color: var(--field); border-radius: 999px; padding-left: 16px; color: var(--ink); }
+
+/* thẻ phẳng, nổi nhẹ khi rê chuột */
+.card, .total, :root[data-theme="dark"] .card { background: var(--surface); border: 0; border-radius: 12px; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.total { transition: transform .35s ease, box-shadow .35s ease; }
+.total:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0, 0, 0, .1); }
+.total b { font-size: 26px; font-weight: 800; transition: transform .35s ease; transform-origin: left; }
+.total:hover b { transform: scale(1.06); }
+h2, h3 { color: var(--ink); }
+h2 { font-size: 13px; font-weight: 800; }
+h2::before, .cards:first-child .card:nth-child(n) h2::before { display: none; }
+h3 { font-size: 16px; font-weight: 800; }
+
+.form input, .form select { background-color: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+.form input:focus, .form select:focus, :root[data-theme="dark"] .form input:focus { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); background-color: var(--paper); }
+.form input:disabled { background-color: transparent; }
+.scroll, table.cmp, table.log { border-radius: 8px; }
+dialog, :root[data-theme="dark"] dialog { background: var(--paper); border: 0; border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .3); }
+#status { border-radius: 8px; box-shadow: none; }
+
+/* 2 thẻ điểm: khối tối kiểu banner */
+.score { border-radius: 12px; box-shadow: none; transition: transform .35s ease, background-size .6s ease; }
+.score:hover { transform: translateY(-4px); }
+.score.plain { background: linear-gradient(150deg, #000 15%, #1428a0 80%, #2189ff); }
+.score.pv { background: linear-gradient(150deg, #000 15%, #7a3400 70%, #ff8a1f); }
+
+/* banner đầu trang danh sách */
+.hero { text-align: center; padding: 30px 16px 28px; }
+.hero p { margin: 0 0 4px; font-size: 20px; font-weight: 800; background: linear-gradient(90deg, #2189ff, #6a5cff, #2189ff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: band 6s ease-in-out infinite alternate; }
+.hero h2 { display: block; margin: 0; padding: 0; font-size: clamp(28px, 3.6vw, 46px); font-weight: 900; letter-spacing: -1px; color: var(--ink); }
+.hero div { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 18px; }
+.hero button { padding: 9px 24px; }
+.hero a { color: var(--ink); font-weight: 700; border-bottom: 1px solid var(--ink); padding-bottom: 2px; cursor: pointer; transition: color .25s, border-color .25s; }
+.hero a:hover { color: var(--blue); border-color: var(--blue); }
+.hero > * { animation: rise-up .8s cubic-bezier(.2, .7, .2, 1) both; }
+.hero h2 { animation-delay: .08s; }
+.hero div { animation-delay: .18s; }
+.hero p { animation: rise-up .8s cubic-bezier(.2, .7, .2, 1) both, band 6s ease-in-out infinite alternate; }
+
+/* trượt lên khi mở trang và khi cuộn tới */
+@keyframes rise-up { from { opacity: 0; translate: 0 36px; } to { opacity: 1; translate: 0 0; } }
+.card, .total, .score { animation: rise-up .7s cubic-bezier(.2, .7, .2, 1) both; }
+.total:nth-child(2) { animation-delay: .04s; }
+.total:nth-child(3) { animation-delay: .08s; }
+.total:nth-child(4) { animation-delay: .12s; }
+.total:nth-child(5) { animation-delay: .16s; }
+.total:nth-child(n+6) { animation-delay: .2s; }
+.scores .score:nth-child(2) { animation-delay: .1s; }
+@keyframes reveal { from { opacity: .7; translate: 0 24px; } to { opacity: 1; translate: 0 0; } }
+@supports (animation-timeline: view()) {
+  .pane.left .card { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 90px; }
+}
+/* thẻ tổng và điểm được vẽ lại khi gõ: không chạy lại hiệu ứng lúc đang nhập */
+main.typing .total, main.typing .score { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  body::before, .card, .total, .score, .hero > *, .hero p { animation: none !important; }
+}

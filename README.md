@@ -2,6 +2,16 @@
 
 App tính nhanh % tiết kiệm năng lượng và điểm LEED (kèm ước tính PV Solar), chạy ngay trên máy, xuất Excel / PDF theo form.
 
+## Dùng ngay trên web (không cần cài)
+**https://davidbabe113.github.io/energy-saving-app/**
+
+- Dự án được lưu trong trình duyệt trên máy của bạn, không gửi đi đâu. Xoá dữ liệu trình duyệt là mất, nên bấm **Backup** để lưu file dự phòng (**Import** để mở lại).
+- Export ra file Excel theo form; muốn PDF thì mở file Excel rồi Save As > PDF.
+
+---
+
+Phần dưới đây là bản cài trên máy Windows (tuỳ chọn).
+
 ## Yêu cầu
 - Windows 10/11
 - [Python 3.10+](https://www.python.org/downloads/) (khi cài nhớ tick **Add python.exe to PATH**)

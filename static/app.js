@@ -551,6 +551,7 @@ async function doExport() {
     if (sheets.includes('history')) payload.history = historyRows();
     const out = await post('/api/export', { data: payload, kind, sheets });
     addHistory(kind === 'pdf' ? 'Export PDF' : 'Export Excel', { file: out.name });
+    if (!out.excel) { status(t('Exported: {file}', { file: out.file }), 'ok'); return; }     // bản web: Excel tự tính khi mở
     const app = Calc.calcEnergy(trimmedData(), META);
     const close = (a, b) => Math.abs((a || 0) - (b || 0)) < 0.5;
     const same = close(out.excel.base, app.base) && close(out.excel.prop, app.prop);
@@ -578,7 +579,8 @@ function duplicateProject(source) {
 }
 /* xoá = chuyển file vào projects\\_deleted */
 async function deleteProject(id, name) {
-  if (!confirm(t('Delete project "{name}"? (the file is moved to projects\\_deleted)', { name: name || t('(untitled)') }))) return false;
+  const question = window.WEB ? 'Delete project "{name}"? This cannot be undone.' : 'Delete project "{name}"? (the file is moved to projects\\_deleted)';
+  if (!confirm(t(question, { name: name || t('(untitled)') }))) return false;
   await flush();
   const current = id === currentId;
   if (current) clearTimeout(autoTimer);
