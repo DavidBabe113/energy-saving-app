@@ -566,6 +566,10 @@ async function doExport() {
 /* tăng revision và lưu lại số liệu hiện tại của dự án */
 async function updateRevision(id) {
   if (id !== currentId) await openProject(id);
+  // the date of the project is the date of its last update
+  data.general.date = today();
+  const dateBox = $('#general [data-k="date"]');
+  if (dateBox) dateBox.value = toIso(data.general.date);
   addHistory('Revision');
   await flush();
   status(t('Updated to {rev}', { rev: data.general.revision }), 'ok');

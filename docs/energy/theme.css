@@ -111,3 +111,21 @@ main.typing .total, main.typing .score { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   body::before, .card, .total, .score, .hero > *, .hero p { animation: none !important; }
 }
+
+/* drop-down date picker (same as the Timesheet) */
+input[type="date"] { cursor: pointer; }
+input[type="date"]::-webkit-calendar-picker-indicator { pointer-events: none; }
+.dp { position: fixed; margin: 0; z-index: 1000; width: 262px; padding: 10px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 34px rgba(0,0,0,.25); font-size: 13px; font-weight: 400; text-align: center; }
+.dp button, .dp button:hover { font: inherit; font-weight: 500; border: 0 !important; background: transparent; color: inherit; cursor: pointer; border-radius: 8px !important; box-shadow: none; min-height: 0; letter-spacing: 0; text-transform: none; }
+.dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.dp-head .dp-nav { width: 28px; height: 28px; font-size: 18px; }
+.dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dp-grid > span { font-size: 11px; color: var(--muted); padding: 2px 0; }
+.dp .dp-day { height: 30px; padding: 0; }
+.dp .dp-day.weekend { color: var(--muted); }
+.dp .dp-day.other { opacity: .4; }
+.dp button.dp-day:hover, .dp button.dp-nav:hover { background: rgba(127,127,127,.18); }
+.dp button.dp-day.today { box-shadow: inset 0 0 0 1.5px var(--blue); color: var(--blue); font-weight: 700; }
+.dp button.dp-day.chosen { background: var(--blue); color: #fff; }
+.dp-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.dp button.dp-today, .dp button.dp-today:hover { background: var(--ink); color: var(--ink-invert); padding: 5px 16px; font-weight: 600; }
