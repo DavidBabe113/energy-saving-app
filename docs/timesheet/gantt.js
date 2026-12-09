@@ -381,6 +381,6 @@ function planDialogFromTemplate(project, opener) {
 }
 function saveTemplateDialog(project, opener) {
   const key = templateKey(project.type, project.team);
-  openDialog("Save as template", '<p>Replace the <strong>' + e(typeLabel(key)) + '</strong> template with the ' + project.tasks.length + ' task(s) of this project: groups, durations, order and prices. Dates are not copied.</p>' +
-    '<div class="dialog-actions">' + button("Cancel", "cancel") + button("Replace template", "gantt-save-template-confirm", "primary", 'data-id="' + e(project.id) + '"') + '</div>', opener);
+  openDialog("Save as template", '<p>Make this project the master schedule. Replace the <strong>' + e(typeLabel(key)) + '</strong> template, or the template of every project type, with the ' + project.tasks.length + ' task(s) of this project: groups, durations, order and prices. Dates are not copied.</p>' +
+    '<div class="dialog-actions">' + button("Cancel", "cancel") + button("Replace this template only", "gantt-save-template-confirm", "", 'data-id="' + e(project.id) + '"') + button("Use for ALL project types", "gantt-save-template-confirm", "primary", 'data-id="' + e(project.id) + '" data-all="1"') + '</div>', opener);
 }

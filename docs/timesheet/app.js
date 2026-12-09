@@ -1344,7 +1344,7 @@ document.addEventListener("click", event => {
     case "gantt-plan": planDialogFromTemplate(state.projects.find(item => item.id === projectId), control); break;
     case "gantt-save-template": saveTemplateDialog(state.projects.find(item => item.id === projectId), control); break;
     case "gantt-save-template-confirm":
-      if (save(data => { const project = data.projects.find(item => item.id === id); if (!project?.tasks.length) throw new Error("This project has no tasks."); data.templates[templateKey(project.type, project.team)] = templateFromProject(project); })) { modal.close(); flashSaved("Template saved"); }
+      if (save(data => { const project = data.projects.find(item => item.id === id); if (!project?.tasks.length) throw new Error("This project has no tasks."); const lines = templateFromProject(project); for (const key of control.dataset.all ? [...TYPES, "Outsource", "Personal"] : [templateKey(project.type, project.team)]) data.templates[key] = [...lines]; })) { modal.close(); flashSaved("Template saved"); }
       break;
     case "cal-prev": case "cal-next": {
       const base = new Date(Number(calMonth.slice(0,4)), Number(calMonth.slice(5,7)) - 1 + (action === "cal-prev" ? -1 : 1), 1, 12);
