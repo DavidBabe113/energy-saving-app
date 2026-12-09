@@ -78,8 +78,26 @@
   function note(text, withOut) {
     let el = $('syncState');
     if (!el) { el = document.createElement('div'); el.id = 'syncState'; document.body.appendChild(el); }
-    el.innerHTML = text + (withOut ? '<button id="gOut">Sign out</button>' : '');
-    if (withOut) $('gOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+    el.innerHTML = text + (withOut ? '<button id="gOut">Sign out</button><button id="gWipe">Clear data</button>' : '');
+    if (withOut) { $('gOut').onclick = async () => { await sb.auth.signOut(); location.reload(); }; $('gWipe').onclick = wipe; }
+  }
+  // Clear data: saves a backup file first, then empties this browser and the signed-in user's cloud copy.
+  async function wipe() {
+    if (!confirm('Clear ALL project data on this device and in your cloud copy? A backup file will be downloaded first.')) return;
+    busy = true;
+    try {
+      const snap = await snapshot();
+      const blob = new Blob([JSON.stringify(snap)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'gv-backup-before-clear-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      document.querySelectorAll('iframe').forEach(f => f.remove());     // so no app writes its old data back
+      const { error } = await sb.from(TABLE).delete().eq('user_id', user.id);
+      if (error) throw error;
+      Object.keys(localStorage).filter(k => !SKIP.test(k) || /^gvsync/.test(k)).forEach(k => localStorage.removeItem(k));
+      try { const db = await idb(); await new Promise(r => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').clear(); tx.oncomplete = r; tx.onerror = r; }); db.close(); } catch { /* nothing stored */ }
+      location.reload();
+    } catch (err) { busy = false; note('Clear failed: ' + (err.message || err), true); }
   }
   async function pull() {
     const { data, error } = await sb.from(TABLE).select('key,value,updated_at');

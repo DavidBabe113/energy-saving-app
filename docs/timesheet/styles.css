@@ -731,3 +731,18 @@ details.menu > summary::-webkit-details-marker { display:none; }
 .late-list { display:none; }
 .late-chip { padding:1px 9px; font-size:12px; }
 .late-more { opacity:.85; }
+
+/* phone: even side margins, calmer header text */
+@media (max-width:620px) {
+  main { padding:14px 14px 28px; }
+  .page-head { margin-bottom:14px; }
+  .page-head h1 { font-size:30px; }
+  .subtitle { font-size:13px; color:var(--muted); background:none; -webkit-text-fill-color:currentColor; }
+  .panel, .summary-panel { padding:14px; border-radius:16px; }
+  .metrics { gap:10px; }
+  .page-head #summary-team, select#summary-team { width:100%; }
+}
+@media (max-width:620px) {
+  .page-head .subtitle, p.subtitle { color:var(--muted) !important; background:none !important; -webkit-text-fill-color:currentColor !important; font-weight:500 !important; }
+  .tabbar { padding-left:0; padding-right:0; }
+}

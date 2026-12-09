@@ -137,13 +137,15 @@
       #projNav .pn-title { display:none; }
       #projNav button { flex:none; padding:9px 16px; min-height:40px; border-radius:999px; background:var(--field); white-space:nowrap; box-shadow:none !important; }
       #projNav button[aria-current="true"] { background:var(--ink); color:var(--invert); }
-      #theme { position:fixed; top:calc(10px + env(safe-area-inset-top)); right:10px; margin:0; width:34px; height:34px; z-index:40; background:var(--bg); }
-      #projBar { padding:calc(12px + env(safe-area-inset-top)) 56px 10px 16px; gap:8px; }
+      .side { position:relative; }
+      #theme { position:absolute; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); margin:0; width:44px; height:44px; z-index:40; background:var(--bg); }
+      nav { padding-right:62px; }
+      #projBar { padding:calc(12px + env(safe-area-inset-top)) 16px 10px 16px; gap:8px; }
       #projBar h1 { font-size:22px; }
       #hub { padding:calc(18px + env(safe-area-inset-top)) 14px 24px; }
       #hub::before { inset:0 0 auto 0; }
       #hubSearch { width:100%; }
-      #hub .head { flex-wrap:wrap; gap:10px; padding-right:44px; }
+      #hub .head { flex-wrap:wrap; gap:10px; }
       #hub table { font-size:13px; }
       #hubTotals { grid-template-columns:repeat(2,1fr); }
       #syncState { position:static; max-width:none; padding:4px 12px 0; text-align:center; }
