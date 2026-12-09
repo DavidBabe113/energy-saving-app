@@ -25,6 +25,10 @@
     });
   }).catch(() => {});
 
+  // tên Scorecard chỉ đổi được ở List Project
+  new MutationObserver(() => document.querySelectorAll('#scr input.scname').forEach(i => { i.readOnly = true; i.tabIndex = -1; }))
+    .observe(document.body, { childList: true, subtree: true });
+
   const key = name => String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const log = async (scorecard, text) => {
     if (!G.il.loaded) await G.ilLoad();
