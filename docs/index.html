@@ -41,6 +41,13 @@
     @media (prefers-reduced-motion:reduce) { iframe.enter { animation:none; } }
     #hub { position:absolute; inset:0; overflow:auto; padding:28px 24px 60px; }
     #hub[hidden] { display:none; }
+    #auditSetup { position:absolute; inset:0; padding:40px 24px; max-width:640px; }
+    #auditSetup[hidden] { display:none; }
+    #auditSetup h1 { margin-bottom:12px; }
+    #auditSetup p { color:var(--muted); }
+    #auditForm { display:flex; gap:10px; margin:18px 0 10px; }
+    #auditForm input { flex:1; border-radius:999px; background:var(--field); border-color:transparent; padding:11px 16px; }
+    #auditNote { color:#c4180c; }
     #hub::before { content:""; position:fixed; inset:0 0 auto 220px; height:55vh; z-index:-1; pointer-events:none; background:linear-gradient(115deg, var(--band-a), var(--band-b) 38%, var(--band-c) 66%, var(--band-a)); background-size:260% 100%; -webkit-mask-image:linear-gradient(#000 25%, transparent); mask-image:linear-gradient(#000 25%, transparent); animation:band 18s ease-in-out infinite alternate; }
     @keyframes band { from { background-position:0% 50%; } to { background-position:100% 50%; } }
     .head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
@@ -104,12 +111,18 @@
       <button type="button" role="tab" data-app="projects">List Project</button>
       <button type="button" role="tab" data-app="timesheet">Timesheet</button>
       <button type="button" role="tab" data-app="energy">Energy Saving</button>
-      <button type="button" role="tab" data-app="chitieu">Expenses</button>
+      <button type="button" role="tab" data-app="audit">Audit O&amp;M</button>
     </nav>
     <button type="button" id="theme" aria-label="Light or dark mode"></button>
   </aside>
   <div class="main">
   <div class="stage" id="stage">
+    <section id="auditSetup" hidden>
+      <h1>Audit O&amp;M</h1>
+      <p>This tool holds client report templates, so its link is not stored in the public app. Paste the link once; it is kept only in this browser.</p>
+      <form id="auditForm"><input id="auditLink" type="url" placeholder="https://davidbabe113.github.io/…" aria-label="Audit O&amp;M link" required><button type="submit" class="pill main">Open</button></form>
+      <p id="auditNote" hidden></p>
+    </section>
     <section id="hub" hidden>
       <div class="head">
         <h1>List Project</h1>
@@ -139,9 +152,9 @@
   <script src="hub.js"></script>
   <script>
     'use strict';
-    const APPS = { projects: 'List Project', summary: 'Summary', timesheet: 'Timesheet', energy: 'Energy Saving', chitieu: 'Expenses' };
+    const APPS = { projects: 'List Project', summary: 'Summary', timesheet: 'Timesheet', energy: 'Energy Saving', audit: 'Audit O&M' };
     // Summary và Timesheet là hai trang của cùng một khung Timesheet
-    const FRAME = { summary: 'timesheet', timesheet: 'timesheet', energy: 'energy', chitieu: 'chitieu' };
+    const FRAME = { summary: 'timesheet', timesheet: 'timesheet', energy: 'energy', audit: 'audit' };
     const loading = {};
     const KEYS = ['gv-theme', 'greenviet.timesheet.theme', 'gv-energy-theme'];
     const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -164,6 +177,17 @@
     }
 
     // mỗi công cụ nạp một lần rồi giữ nguyên để không mất dữ liệu đang gõ
+    // Audit O&M: link giữ trong trình duyệt này, không nằm trong mã công khai
+    const auditUrl = () => { const v = read('pm.auditUrl'); return v && v.startsWith(location.origin + '/') ? v : ''; };
+    document.querySelector('#auditForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const value = document.querySelector('#auditLink').value.trim(), note = document.querySelector('#auditNote');
+      if (!value.startsWith(location.origin + '/')) { note.textContent = 'Use a link on ' + location.origin + '/…'; note.hidden = false; return; }
+      note.hidden = true;
+      write('pm.auditUrl', value);
+      show('audit');
+    });
+
     function tool(name) {
       return loading[name] ||= new Promise(resolve => {
         const frame = document.createElement('iframe');
@@ -179,7 +203,7 @@
           frame.contentWindow.gvBridge?.setTeam?.(team);
           resolve(frame.contentWindow.gvBridge);
         });
-        frame.src = name + '/';
+        frame.src = name === 'audit' ? auditUrl() : name + '/';
         document.querySelector('#stage').appendChild(frame);
         frames[name] = frame;
       });
@@ -188,11 +212,13 @@
     function show(name, keep) {
       if (!APPS[name]) name = 'summary';
       const frameName = FRAME[name];
-      if (frameName) {
+      if (frameName && !(name === 'audit' && !auditUrl())) {
         const ready = tool(frameName);
         // keep: Projects đã tự mở đúng trang của dự án, đừng chuyển về trang đầu
         if (!keep && frameName === 'timesheet') ready.then(bridge => bridge.go(name));
       }
+      const needLink = name === 'audit' && !auditUrl();
+      document.querySelector('#auditSetup').hidden = !needLink;
       document.querySelector('#hub').hidden = name !== 'projects';
       Object.entries(frames).forEach(([key, frame]) => {
         const hide = key !== frameName;
