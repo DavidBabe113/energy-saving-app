@@ -9,27 +9,32 @@ const Hub = (() => {
   const dmy = iso => (iso ? iso.split('-').reverse().join('/') : '-');
   let exporter = () => {};
   let rows = [], shownRows = [], run = 0, tool, team = 'GreenViet', teams = [];
+  const noOm = { reports: [], scorecards: [] };
   const teamOf = r => r.ts?.team || 'GreenViet';
+  const unpaid = () => rows.filter(r => teamOf(r) === 'Outsource' && r.ts && !r.ts.paid);
   const statusOf = t => !t ? ['-', ''] : !t.count ? ['No tasks', ''] : t.done === t.count ? ['Done', 'ok'] : t.late ? ['Late', 'bad'] : t.done || t.hours ? ['In progress', 'doing'] : ['Not started', ''];
 
   async function refresh() {
     const mine = ++run;
-    const [ts, en] = await Promise.all([tool('timesheet'), tool('energy')]);
+    const [ts, en, au] = await Promise.all([tool('timesheet'), tool('energy'), tool('audit').catch(() => null)]);
     const timesheet = ts.list(), energy = await en.list();
+    const om = au ? await au.list().catch(() => noOm) : noOm;
     if (mine !== run) return;
     const map = new Map();
     const row = (name, fallback) => {
       const k = key(name) || fallback;
-      if (!map.has(k)) map.set(k, { key: k, name: String(name || '').trim(), ts: null, energy: [] });
+      if (!map.has(k)) map.set(k, { key: k, name: String(name || '').trim(), ts: null, energy: [], om: null, sc: null });
       return map.get(k);
     };
     timesheet.forEach(p => {
       let r = row(p.name, 'ts:' + p.id);
       // hai dự án Timesheet trùng tên: giữ mỗi dự án một dòng
-      if (r.ts) map.set('ts:' + p.id, r = { key: 'ts:' + p.id, name: p.name, ts: null, energy: [] });
+      if (r.ts) map.set('ts:' + p.id, r = { key: 'ts:' + p.id, name: p.name, ts: null, energy: [], om: null, sc: null });
       r.ts = p;
     });
     energy.sort((a, b) => b.modified - a.modified).forEach(p => row(p.name, 'en:' + p.id).energy.push(p));
+    om.reports.forEach(p => { row(p.name, 'om:' + p.id).om = p; });
+    om.scorecards.forEach(p => { row(p.name, 'sc:' + p.id).sc = p; });
     rows = [...map.values()].sort((a, b) => (a.name || '~').localeCompare(b.name || '~'));
     draw();
   }
@@ -45,20 +50,27 @@ const Hub = (() => {
       + card('Tasks done', `${total(r => r.ts?.done)} / ${total(r => r.ts?.count)}`)
       + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫') + card('Not paid yet', num(total(r => r.ts && !r.ts.paid ? r.ts.cost : 0), 0) + ' ₫') : '')
       + card('Overdue tasks', total(r => r.ts?.late))
-      + card('With energy calculation', shown.filter(r => r.energy.length).length);
+      + card('With energy calculation', shown.filter(r => r.energy.length).length)
+      + card('With scorecard', shown.filter(r => r.sc).length);
+    const open = unpaid().length;
+    $('#hubPay').hidden = team !== 'Outsource';
+    $('#hubPay').textContent = 'Payment status' + (open ? ` (${open} unpaid)` : '');
     const body = shown.map(r => {
       const t = r.ts, e = r.energy[0];
       const i = rows.indexOf(r);
       return `<tr data-i="${i}"${{ ok: ' class="done"', doing: ' class="doing"', bad: ' class="late"' }[statusOf(t)[1]] || ''}><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.code || '-')}</td><td>${esc(t?.type || e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
-        + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<select class="pay ${t.paid ? 'paid' : 'unpaid'}" data-pay="${i}" aria-label="Payment of ${esc(r.name)}"><option value="">Unpaid</option><option value="paid"${t.paid ? ' selected' : ''}>Paid${t.paidDate ? ' ' + dmy(t.paidDate) : ''}</option></select>` : '-'}</td>` : '')
+        + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<span class="st ${t.paid ? 'ok' : 'doing'}">${t.paid ? 'Paid' + (t.paidDate ? ' ' + dmy(t.paidDate) : '') : 'Unpaid'}</span>` : '-'}</td>` : '')
         + `<td>${e ? esc(e.revision) + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
         + `<td class="n">${e && e.base ? num(e.saving * 100) + '%' : '-'}</td><td class="n">${e ? esc(e.points) : '-'}</td>`
+        + `<td>${r.om ? 'Report' : '-'}</td><td class="n">${r.sc ? esc(r.sc.points) + ' pts' + (r.sc.level ? ' · ' + esc(r.sc.level) : '') : '-'}</td>`
         + `<td class="acts"><button data-act="timesheet" class="${t ? 'on' : ''}">${t ? 'Timesheet' : '+ Timesheet'}</button>`
         + `<button data-act="energy" class="${e ? 'on' : ''}">${e ? 'Energy' : '+ Energy'}</button>`
+        + `<button data-act="om" class="${r.om ? 'on' : ''}">${r.om ? 'LEED O&M' : '+ LEED O&M'}</button>`
+        + `<button data-act="sc" class="${r.sc ? 'on' : ''}">${r.sc ? 'Scorecard' : '+ Scorecard'}</button>`
         + `<button data-act="rename" class="icon" title="Rename">✎</button><button data-act="delete" class="icon" title="Delete">✕</button></td></tr>`;
     }).join('');
     $('#hubTable').innerHTML = shown.length
-      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy rev</th><th>% Saving</th><th>Points</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
+      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy rev</th><th>% Saving</th><th>Points</th><th>O&amp;M</th><th>Scorecard</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
       : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click + to add one.'}</p>`;
   }
 
@@ -90,6 +102,10 @@ const Hub = (() => {
     // mỗi dự án mới có sẵn cả hai công cụ
     (await tool('timesheet')).add(info);
     await (await tool('energy')).add(info);
+    // đúng loại dịch vụ thì LEED O&M / Scorecard nhận dự án ngay
+    const au = await tool('audit').catch(() => null);
+    if (au && info.type === 'LEED O+M') await au.addReport(info.name);
+    if (au && info.type === 'LEED BD+C') await au.addScorecard(info.name, info.rating);
     message('');
     await refresh();
   }
@@ -107,20 +123,30 @@ const Hub = (() => {
       const en = await tool('energy');
       show('energy', true);
       if (r.energy[0]) await en.open(r.energy[0].id); else await en.add({ name });
+    } else if (what === 'om' || what === 'sc') {
+      const au = await tool('audit');
+      show('audit', true);
+      if (what === 'om') await au.openReport(r.om?.id || await au.addReport(name));
+      else await au.openScorecard(r.sc?.id || await au.addScorecard(name, (r.ts?.type || '').split(' · ')[1]));
+      refresh();
     } else if (what === 'rename') {
       const next = (prompt('Project name', r.name) || '').trim().replace(/\s+/g, ' ').slice(0, 140);
       if (!next || next === r.name) return;
       if (rows.some(x => x !== r && key(x.name) === key(next))) { message(`"${next}" already exists.`); return; }
       if (r.ts) (await tool('timesheet')).rename(r.ts.id, next);
       for (const p of r.energy) await (await tool('energy')).rename(p.id, next);
+      if (r.om) await (await tool('audit')).rename('report', r.om.id, next);
+      if (r.sc) await (await tool('audit')).rename('scorecard', r.sc.id, next);
       await refresh();
     } else if (what === 'delete') {
-      const parts = [r.ts && 'Timesheet tasks', r.energy.length && `${r.energy.length} energy calculation(s)`].filter(Boolean).join(' and ');
+      const parts = [r.ts && 'Timesheet tasks', r.energy.length && `${r.energy.length} energy calculation(s)`, r.om && 'LEED O&M report', r.sc && 'Scorecard'].filter(Boolean).join(' and ');
       if (!confirm(`Delete "${name}" (${parts})? This cannot be undone.`)) return;
       const kept = r.ts ? (await tool('timesheet')).remove(r.ts.id) : '';
       // còn giờ công thì giữ lại cả dự án, không xoá một nửa
       if (kept) { message(kept + ' Nothing was deleted.'); return; }
       for (const p of r.energy) await (await tool('energy')).remove(p.id);
+      if (r.om) await (await tool('audit')).remove('report', r.om.id);
+      if (r.sc) await (await tool('audit')).remove('scorecard', r.sc.id);
       await refresh();
     }
   }
@@ -141,11 +167,23 @@ const Hub = (() => {
       ts.exportProjects(ids, format, team === 'Outsource', label);
       if (format === 'pdf') show('projects');
     };
-    $('#hubTable').addEventListener('change', async event => {
-      const pick = event.target.closest('select[data-pay]');
-      if (!pick) return;
-      const r = rows[Number(pick.dataset.pay)];
-      (await tool('timesheet')).setPaid(r.ts.id, pick.value === 'paid');
+    // nút Payment status: danh sách dự án Outsource chưa thanh toán để tick nhanh
+    $('#hubPay').addEventListener('click', () => {
+      const list = unpaid();
+      $('#payList').innerHTML = list.length
+        ? list.map(r => `<label><input type="checkbox" value="${esc(r.ts.id)}"> ${esc(r.name || '(untitled)')}<small>${num(r.ts.cost, 0)} ₫</small></label>`).join('')
+        : '<p class="empty">Every Outsource project is paid.</p>';
+      $('#payAll').checked = false;
+      $('#payAll').disabled = $('#payGo').disabled = !list.length;
+      $('#payDialog').showModal();
+    });
+    $('#payAll').addEventListener('change', event => $('#payList').querySelectorAll('input').forEach(box => { box.checked = event.target.checked; }));
+    $('#payDialog form').addEventListener('submit', async event => {
+      if (event.submitter?.value !== 'ok') return;
+      const ids = [...$('#payList').querySelectorAll('input:checked')].map(box => box.value);
+      const ts = await tool('timesheet');
+      ids.forEach(id => ts.setPaid(id, true));
+      if (ids.length) message(`${ids.length} project(s) marked as paid.`);
       await refresh();
     });
     exporter = format => exportList(format).catch(fail);
@@ -161,7 +199,7 @@ const Hub = (() => {
       if (!line) return;
       const r = rows[Number(line.dataset.i)];
       // bấm vào dòng: mở công cụ đang có dữ liệu
-      act(r, button ? button.dataset.act : r.ts ? 'timesheet' : 'energy', show).catch(fail);
+      act(r, button ? button.dataset.act : r.ts ? 'timesheet' : r.energy[0] ? 'energy' : r.om ? 'om' : r.sc ? 'sc' : 'energy', show).catch(fail);
     });
   }
 

@@ -30,6 +30,8 @@
       if (ok) done();
       return ok ? id : null;
     },
+    // đánh dấu đã thanh toán (ngày hôm nay) hoặc bỏ đánh dấu
+    setPaid: (id, paid) => save(data => { const p = data.projects.find(x => x.id === id); p.paid = paid ? 'paid' : ''; p.paidDate = paid ? today() : ''; }) && done(),
     rename: (id, name) => save(data => { data.projects.find(p => p.id === id).name = name; }) && done(),
     // trả về chữ báo lý do nếu không xoá được
     remove(id) {

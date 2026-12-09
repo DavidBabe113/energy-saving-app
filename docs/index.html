@@ -93,6 +93,11 @@
     dialog label { display:grid; gap:5px; font-size:14px; font-weight:600; }
     dialog label.check { display:flex; align-items:center; gap:8px; font-weight:400; }
     dialog .foot { display:flex; justify-content:flex-end; gap:10px; }
+    #payList { display:grid; gap:2px; max-height:50vh; overflow:auto; }
+    #payList label { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; font-weight:600; cursor:pointer; }
+    #payList label:hover { background:var(--field); }
+    #payList small { margin-left:auto; color:var(--muted); font-weight:400; }
+    #payHint { margin:0; color:var(--muted); font-size:14px; }
     @media (max-width:760px) { body { flex-direction:column; } .side { flex:none; flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; border-right:0; border-bottom:1px solid var(--line); padding:8px 12px; } nav { flex-direction:row; flex-wrap:wrap; } nav button { padding:8px 12px; } #theme { margin:0 0 0 auto; } #hub::before { inset:0; } }
     @media print { .side { display:none; } }
   </style>
@@ -116,6 +121,7 @@
         <h1>List Project</h1>
         <select id="hubTeam" aria-label="Project type"><option value="GreenViet">GreenViet</option><option value="Outsource">Outsource</option><option value="Personal">Private</option><option value="All">All</option></select>
         <input type="search" id="hubSearch" placeholder="Search name, code, service" aria-label="Search projects">
+        <button type="button" class="pill" id="hubPay" hidden>Payment status</button>
         <details class="xmenu" id="exportMenu"><summary>Export ▾</summary><div class="xlist"><button type="button" data-fmt="xlsx">Excel</button><button type="button" data-fmt="pdf">PDF</button></div>
       </details>
         <button type="button" class="pill main" id="hubNew" title="New project" aria-label="New project"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
@@ -135,6 +141,15 @@
       <label id="ratingRow" hidden>LEED rating<select name="rating"></select></label>
       <label>Team<select name="team"></select></label>
       <div class="foot"><button class="pill" value="cancel" formnovalidate>Cancel</button><button class="pill main" value="ok">Create</button></div>
+    </form>
+  </dialog>
+  <dialog id="payDialog">
+    <form method="dialog">
+      <h2>Unpaid projects</h2>
+      <p id="payHint">Tick the projects that have been paid. Paid projects leave this list.</p>
+      <label class="check"><input type="checkbox" id="payAll"> Select all</label>
+      <div id="payList"></div>
+      <div class="foot"><button class="pill" value="cancel" formnovalidate>Cancel</button><button class="pill main" value="ok" id="payGo">Mark as paid</button></div>
     </form>
   </dialog>
   <script src="hub.js"></script>
@@ -174,16 +189,44 @@
         frame.title = APPS[name];
         frame.name = name;
         frame.hidden = true;
+        let armed = name !== 'audit';
         frame.addEventListener('load', () => {
+          if (!armed) return; // lần nạp about:blank đầu tiên của khung
           const root = frame.contentDocument.documentElement;
+          // Expenses và LEED O&M là app riêng: phủ giao diện chung lên
+          if (name === 'chitieu' || name === 'audit') {
+            ['skin-common.css', 'skin-' + name + '.css'].forEach(file => {
+              const link = frame.contentDocument.createElement('link');
+              link.rel = 'stylesheet'; link.href = location.origin + location.pathname.replace(/[^/]*$/, '') + file;
+              frame.contentDocument.head.appendChild(link);
+            });
+          }
           root.dataset.theme = theme;
           // đổi chế độ trong Settings của từng phần thì cả khung đổi theo
           new MutationObserver(() => { if (!root.dataset.theme) root.dataset.theme = theme; else if (root.dataset.theme !== theme) setTheme(root.dataset.theme); })
             .observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-          frame.contentWindow.gvBridge?.setTeam?.(team);
-          resolve(frame.contentWindow.gvBridge);
+          const done = () => { frame.contentWindow.gvBridge?.setTeam?.(team); resolve(frame.contentWindow.gvBridge); };
+          if (name === 'audit') {
+            const bridge = frame.contentDocument.createElement('script');
+            bridge.src = location.origin + location.pathname.replace(/[^/]*$/, '') + 'bridge-audit.js';
+            bridge.onload = done; bridge.onerror = done;
+            frame.contentDocument.head.appendChild(bridge);
+          } else done();
         });
-        frame.src = name === 'audit' ? auditUrl() : name + '/';
+        if (name === 'audit') {
+          // app LEED O&M chạy trong một khối kín: nạp bản của nó rồi mở thêm cửa cho List Project (chỉ trong trình duyệt này)
+          fetch(auditUrl()).then(r => r.text()).then(html => {
+            const NL = String.fromCharCode(10);
+            const tail = "if(!proj) setTab('l');" + NL + "})();" + NL + "})();";
+            if (html.split(tail).length === 2) {
+              html = html.replace(tail, () => "if(!proj) setTab('l');" + NL + "})();" + NL + "window.__gvOm={get sc(){return sc},get il(){return il},get proj(){return proj},get LIB(){return LIB},get tplBytes(){return tplBytes},"
+                + "kvGet,kvSet,idb,scLoad,scSave,scNew,scAchieved,ilLoad,ilSave,uid2,openProject,setTab,renderScore,trashProject,cloudKick,defaultMeasures,"
+                + "setRenderTools:f=>{renderTools=f},getRenderTools:()=>renderTools};" + NL + "})();");
+            }
+            armed = true;
+            frame.srcdoc = html.replace('<head>', () => '<head><base href="' + auditUrl() + '">');
+          }).catch(() => { armed = true; frame.src = auditUrl(); });
+        } else frame.src = name + '/';
         document.querySelector('#stage').appendChild(frame);
         frames[name] = frame;
       });
