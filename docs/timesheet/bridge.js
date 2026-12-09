@@ -40,6 +40,8 @@
       return '';
     },
     open: id => openProject(id),
+    // Summary và Timesheet là hai trang của Timesheet, chọn từ danh sách bên trái của khung chung
+    go(name) { page = name; projectId = ''; render(); },
   };
 
   // danh sách dự án nằm ở tab Projects chung

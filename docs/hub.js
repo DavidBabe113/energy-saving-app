@@ -93,7 +93,7 @@ const Hub = (() => {
       const ts = await tool('timesheet');
       const id = r.ts?.id || ts.add({ name, code: nextCode(), type: '', team: 'GreenViet' });
       if (!id) return;
-      show('timesheet');
+      show('timesheet', true);
       ts.open(id);
     } else if (what === 'energy') {
       const en = await tool('energy');

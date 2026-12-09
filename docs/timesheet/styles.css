@@ -644,3 +644,22 @@ input[type="date"]::-webkit-calendar-picker-indicator { pointer-events:none; }
   [data-theme="dark"] .gx-note { fill:#d8d8d8; }
   [data-theme="dark"] .gx-link-line, [data-theme="dark"] .gx-arrow { stroke:#d8d8d8; }
 }
+
+/* tasks close to the deadline */
+.gx-mark { display:inline-grid; place-items:center; width:16px; height:16px; margin-right:6px; border-radius:50%; background:#e5484d; color:#fff; font-size:11px; font-weight:800; line-height:1; flex:none; }
+.gx-mark-late { background:#8f1d1d; }
+.gx-soon-row, .gx-soon-row > span.gx-name { background:#fff1f0; }
+.gx-late-row { background:#fff7f6; }
+.gx-link.gx-soon { color:#c4180c; font-weight:700; }
+.gx-bar.gx-soon .gx-body { stroke:#e5484d; stroke-width:2.5; }
+.gx-badge circle { fill:#e5484d; }
+.gx-badge-late circle { fill:#8f1d1d; }
+.gx-badge text { fill:#fff; font-size:11px; font-weight:800; }
+.gx-note-flag { fill:#c4180c; font-weight:700; }
+.gx-badge:not(.gx-badge-late) circle { animation:gxpulse 1.6s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes gxpulse { 50% { transform:scale(1.25); opacity:.75; } }
+@media (prefers-reduced-motion:reduce) { .gx-badge circle { animation:none !important; } }
+[data-theme="dark"] .gx-soon-row, [data-theme="dark"] .gx-soon-row > span.gx-name { background:#2a1517; }
+[data-theme="dark"] .gx-late-row { background:#241416; }
+[data-theme="dark"] .gx-link.gx-soon, [data-theme="dark"] .gx-note-flag { color:#ff938a; fill:#ff938a; }
+[data-theme="dark"] .gx-bar.gx-soon .gx-body { stroke:#ff6b6b; }

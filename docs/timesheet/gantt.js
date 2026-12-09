@@ -159,6 +159,11 @@ const gxShort = date => { const day = fromIso(date); return day.getDate() + " " 
 const gxColumns = () => "44px 250px 74px 96px 96px 96px";
 const gxGridWidth = () => 656;
 const gxHeadHeight = () => 46;
+const GX_SOON = 7;        // a task due within this many days is flagged
+// days left until the finish date of an unfinished task (negative: late), or null
+const gxLeft = (task, progress) => task && task.due && progress < 100 ? daysBetween(today(), task.due) : null;
+const gxIsSoon = left => left !== null && left >= 0 && left <= GX_SOON;
+const gxFlag = left => left === null || left > GX_SOON ? "" : left < 0 ? (-left) + "d late" : left === 0 ? "due today" : "due in " + left + "d";
 const GX_TAIL = 190;      // room for the date note after the last bar
 
 function ganttGrid(rows) {
@@ -175,13 +180,15 @@ function ganttGrid(rows) {
     }
     const attrs = 'data-gantt-task="' + e(row.task.id) + '"';
     const late = row.task.due && row.task.due < today() && row.progress < 100;
+    const left = gxLeft(row.task, row.progress), soon = gxIsSoon(left);
+    const mark = late || soon ? '<span class="gx-mark' + (late ? " gx-mark-late" : "") + '" title="' + e(gxFlag(left)) + '">!</span>' : "";
     const dateInput = (fieldName, value, label, extra = "") => '<span><input class="gx-input' + extra + '" type="text" data-date-text inputmode="numeric" placeholder="dd/mm/yyyy" value="' + gxDate(value) + '" ' + attrs + ' data-field="' + fieldName + '" aria-label="' + label + ' of ' + e(row.name) + '"></span>';
     const after = (row.task.after ?? []).map(id => numbers.get(id)).filter(Boolean).join(", ");
     const cells = ganttDetail
       ? '<span><input class="gx-input" type="number" min="1" max="999" step="1" value="' + (row.days || "") + '" placeholder="days" ' + attrs + ' data-field="days" aria-label="Duration in working days of ' + e(row.name) + '"></span>' +
-        dateInput("start", row.task.start, "Start") + dateInput("due", row.task.due, "Finish", late ? " gx-late" : "")
-      : '<span>' + days + '</span><span>' + gxDate(row.task.start) + '</span><span' + (late ? ' class="gx-late"' : "") + '>' + gxDate(row.task.due) + '</span>';
-    return '<div class="gx-row" ' + cols + '>' + number + '<span class="gx-name" ' + pad + '><button type="button" class="gx-link' + (late ? " gx-late" : "") + '" data-action="gantt-edit" data-id="' + e(row.task.id) + '" title="' + e(row.name + (late ? " (late)" : "")) + '">' + e(row.name) + '</button></span>' +
+        dateInput("start", row.task.start, "Start") + dateInput("due", row.task.due, "Finish", late || soon ? " gx-late" : "")
+      : '<span>' + days + '</span><span>' + gxDate(row.task.start) + '</span><span' + (late || soon ? ' class="gx-late"' : "") + '>' + gxDate(row.task.due) + '</span>';
+    return '<div class="gx-row' + (soon ? " gx-soon-row" : late ? " gx-late-row" : "") + '" ' + cols + '>' + number + '<span class="gx-name" ' + pad + '>' + mark + '<button type="button" class="gx-link' + (late ? " gx-late" : soon ? " gx-soon" : "") + '" data-action="gantt-edit" data-id="' + e(row.task.id) + '" title="' + e(row.name + (late ? " (late)" : "")) + '">' + e(row.name) + '</button></span>' +
       cells + '<span title="Predecessors">' + e(after) + '</span></div>';
   }).join("");
 }
@@ -265,9 +272,12 @@ function ganttTimeline(rows) {
     const tip = '<title>' + e(row.name + ": " + formatDate(row.start) + " → " + formatDate(row.end) + ", " + row.progress + "% done") + '</title>';
     // dates written after the bar, like the labels in MS Project
     const range = row.start === row.end ? gxShort(row.start) : gxShort(row.start) + " – " + gxShort(row.end);
-    const note = range + (row.progress ? " · " + row.progress + "%" : "") + (row.top && row.project.deadline ? " · due " + gxShort(row.project.deadline) : "");
-    const noteAt = Math.max(right + 12, noteFrom);
-    const label = '<text class="gx-note" x="' + noteAt + '" y="' + (mid + 4) + '">' + e(note) + '</text>';
+    const left2 = row.kind === "task" ? gxLeft(row.task, row.progress) : null, flag = gxFlag(left2), soon = gxIsSoon(left2);
+    const note = range + (row.progress ? " · " + row.progress + "%" : "") + (row.top && row.project.deadline ? " · due " + gxShort(row.project.deadline) : "") + (flag ? " · " + flag : "");
+    const noteAt = Math.max(right + 12, noteFrom) + (flag ? 20 : 0);
+    // red badge before the note: due within a week (pulsing) or already late
+    const badge = flag ? '<g class="gx-badge' + (left2 < 0 ? " gx-badge-late" : "") + '"><circle cx="' + (noteAt - 11) + '" cy="' + mid + '" r="8"/><text x="' + (noteAt - 11) + '" y="' + (mid + 4) + '" text-anchor="middle">!</text></g>' : "";
+    const label = badge + '<text class="gx-note' + (flag ? " gx-note-flag" : "") + '" x="' + noteAt + '" y="' + (mid + 4) + '">' + e(note) + '</text>';
     if (row.kind === "group") {
       bars += '<g class="gx-grow" ' + delay + '>' + tip + '<path class="gx-summary" d="M' + left + ',' + (y + 9) + 'H' + right + 'V' + (y + 21) + 'L' + (right - 5) + ',' + (y + 16) + 'H' + (left + 5) + 'L' + left + ',' + (y + 21) + 'Z"/>' +
         (row.progress ? '<rect class="gx-summary-done" x="' + left + '" y="' + (y + 11) + '" width="' + (width * row.progress / 100) + '" height="3"/>' : "") + '</g>' + label;
@@ -276,7 +286,7 @@ function ganttTimeline(rows) {
     places.set(row.task.id, {left, right, mid, row});
     const dated = row.task.start && row.task.due;
     const late = dated && row.task.due < today() && row.progress < 100;
-    bars += '<g class="gx-bar gx-grow' + (late ? " gx-overdue" : "") + '" ' + delay + ' data-action="gantt-edit" data-id="' + e(row.task.id) + '">' + tip +
+    bars += '<g class="gx-bar gx-grow' + (late ? " gx-overdue" : soon ? " gx-soon" : "") + '" ' + delay + ' data-action="gantt-edit" data-id="' + e(row.task.id) + '">' + tip +
       (dated ? '<rect class="gx-body" x="' + left + '" y="' + (y + 8) + '" width="' + width + '" height="' + (GX_ROW - 16) + '" rx="1.5"/>' +
         (row.progress ? '<rect class="gx-progress" x="' + left + '" y="' + (y + 12) + '" width="' + (width * row.progress / 100) + '" height="4"/>' : "")
         : '<path class="gx-mile" d="M' + (left + 6) + ',' + (mid - 7) + 'l7,7l-7,7l-7,-7z"/>') + '</g>' + label;
