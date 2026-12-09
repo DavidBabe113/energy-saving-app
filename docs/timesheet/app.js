@@ -673,6 +673,15 @@ function pieChart(items, label, center, sub) {
     '<text class="pie-total" x="90" y="92" text-anchor="middle">'+e(center)+'</text><text class="pie-sub" x="90" y="110" text-anchor="middle">'+e(sub)+'</text></svg>'+
     '<ul class="pie-legend">'+items.map(item => '<li><i style="background:'+item.color+'"></i>'+e((item.icon ? item.icon+" " : "")+item.label)+' <strong>'+e(item.text)+'</strong> <span class="muted">'+Math.round(item.value / total * 100)+'%</span></li>').join("")+'</ul></div>';
 }
+// First line of Summary: say loudly which projects and tasks are late.
+function lateAlert(stats, late) {
+  const projects = stats.filter(item => item.health.label === "Late");
+  if (!projects.length && !late.length) return '<div class="late-alert ok">✓ No late project or task.</div>';
+  const shown = late.slice(0, 6);
+  return '<div class="late-alert" role="alert"><strong>▲ '+projects.length+' late project'+(projects.length === 1 ? "" : "s")+' · '+late.length+' late task'+(late.length === 1 ? "" : "s")+'</strong>'+
+    '<div class="late-list">'+projects.map(item => button(item.project.code+" · "+item.project.name,"select-project","late-chip",'data-id="'+e(item.project.id)+'"')).join("")+'</div>'+
+    (shown.length ? '<ul>'+shown.map(item => '<li>'+e(item.project.code+" · "+item.task.name)+' <span>'+e(item.plan.label)+'</span></li>').join("")+(late.length > shown.length ? '<li class="muted">+ '+(late.length - shown.length)+' more</li>' : "")+'</ul>' : "")+'</div>';
+}
 function summaryHtml() {
   const scope = summaryTeam ? state.projects.filter(project => (project.team || "GreenViet") === summaryTeam) : state.projects;
   const ids = summaryTeam ? new Set(scope.flatMap(project => project.tasks.map(task => task.id))) : null;
@@ -688,6 +697,7 @@ function summaryHtml() {
   const attention = [...late.sort((a,b) => a.plan.days - b.plan.days), ...soon.sort((a,b) => a.plan.days - b.plan.days)];
   return '<header class="page-head"><div><h1>Summary</h1><p class="subtitle">Hours and schedule status for '+(summaryTeam ? summaryTeam+' projects' : 'all projects')+'. Only saved hours are counted.</p></div><div class="actions"><select id="summary-team" aria-label="Team">'+
       [["GreenViet","GreenViet"],["Outsource","Outsource"],["Personal","Private"],["","All"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select>'+exportMenu('',"summary-xlsx","summary-pdf")+'</div></header>'+
+    lateAlert(stats, late)+
     '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2></div>'+ganttView(scope)+'</section>'+
     '<div class="metrics '+(summaryTeam==="Outsource"?"five":"four")+'">'+metric("Hours logged",hours(totalHours))+metric("Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
     metric("Late tasks",late.length)+metric("Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?metric("Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task))))))):"")+'</div>'+

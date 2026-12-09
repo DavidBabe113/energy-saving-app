@@ -715,16 +715,13 @@ details.menu > summary::-webkit-details-marker { display:none; }
 [data-theme="dark"] .menu-list { background:#1c1c1f; }
 .menu-list .btn { width:100%; justify-content:flex-start; text-align:left; border-color:transparent; }
 
-/* Gantt bars drawn as cells, one per day (week when zoomed out) */
-.gx-hit { fill:transparent; }
-.gx-cell { stroke:none; shape-rendering:crispEdges; }
-.gx-cell-sum { fill:#1f3864; }
-[data-theme="dark"] .gx-cell-sum { fill:#8fa3cf; }
-.gx-cell.gx-cell-done { fill-opacity:1; filter:brightness(.62); }
-.gx-bar.gx-done .gx-cell-done { filter:none; }
-.gx-bar:hover .gx-cell { filter:brightness(1.15); }
-.gx-bar.gx-overdue .gx-cell { fill:#c0392b; }
-.gx-line { stroke:#cfd6e0; }
-[data-theme="dark"] .gx-line { stroke:#3a414d; }
-.gx-bar.gx-soon .gx-cell { stroke:none; }
-.gx-bar.gx-soon .gx-cell:not(.gx-cell-done) { fill:#e9703f; }
+
+.late-alert { margin:0 0 16px; padding:12px 16px; border-radius:12px; background:#fdecea; border:1px solid #e5484d; color:#9b1c1c; }
+.late-alert.ok { background:#e8f7ec; border-color:#30a46c; color:#1d6b3a; font-weight:700; }
+.late-alert ul { margin:8px 0 0; padding-left:18px; }
+.late-alert li span { font-weight:700; margin-left:6px; }
+.late-list { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.late-chip { border:1px solid #e5484d; background:#fff; color:#9b1c1c; border-radius:999px; padding:3px 12px; font-weight:700; cursor:pointer; }
+[data-theme="dark"] .late-alert { background:#3a1618; color:#ffb4b4; }
+[data-theme="dark"] .late-alert.ok { background:#12301d; color:#7be0a0; }
+[data-theme="dark"] .late-chip { background:transparent; color:#ffb4b4; }
