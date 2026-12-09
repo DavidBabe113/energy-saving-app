@@ -677,10 +677,10 @@ function pieChart(items, label, center, sub) {
 function lateAlert(stats, late) {
   const projects = stats.filter(item => item.health.label === "Late");
   if (!projects.length && !late.length) return '<div class="late-alert ok">✓ No late project or task.</div>';
-  const shown = late.slice(0, 6);
-  return '<div class="late-alert" role="alert"><strong>▲ '+projects.length+' late project'+(projects.length === 1 ? "" : "s")+' · '+late.length+' late task'+(late.length === 1 ? "" : "s")+'</strong>'+
-    '<div class="late-list">'+projects.map(item => button(item.project.code+" · "+item.project.name,"select-project","late-chip",'data-id="'+e(item.project.id)+'"')).join("")+'</div>'+
-    (shown.length ? '<ul>'+shown.map(item => '<li>'+e(item.project.code+" · "+item.task.name)+' <span>'+e(item.plan.label)+'</span></li>').join("")+(late.length > shown.length ? '<li class="muted">+ '+(late.length - shown.length)+' more</li>' : "")+'</ul>' : "")+'</div>';
+  const names = late.map(item => item.project.code+" · "+item.task.name+" ("+item.plan.label+")");
+  return '<div class="late-alert" role="alert" title="'+e(names.join(" | "))+'"><strong>▲ '+projects.length+' late project'+(projects.length === 1 ? "" : "s")+' · '+late.length+' late task'+(late.length === 1 ? "" : "s")+'</strong>'+
+    projects.slice(0, 4).map(item => button(item.project.code,"select-project","late-chip",'data-id="'+e(item.project.id)+'"')).join("")+
+    (late.length ? '<span class="late-more">'+e(names.slice(0, 2).join(" · "))+(names.length > 2 ? " …" : "")+'</span>' : "")+'</div>';
 }
 function summaryHtml() {
   const scope = summaryTeam ? state.projects.filter(project => (project.team || "GreenViet") === summaryTeam) : state.projects;

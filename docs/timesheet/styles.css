@@ -725,3 +725,9 @@ details.menu > summary::-webkit-details-marker { display:none; }
 [data-theme="dark"] .late-alert { background:#3a1618; color:#ffb4b4; }
 [data-theme="dark"] .late-alert.ok { background:#12301d; color:#7be0a0; }
 [data-theme="dark"] .late-chip { background:transparent; color:#ffb4b4; }
+
+/* smaller notice */
+.late-alert { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 10px; padding:5px 12px; font-size:12.5px; border-radius:8px; }
+.late-list { display:none; }
+.late-chip { padding:1px 9px; font-size:12px; }
+.late-more { opacity:.85; }
