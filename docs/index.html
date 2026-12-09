@@ -256,7 +256,7 @@
             if (html.split(tail).length === 2) {
               html = html.replace(tail, () => "if(!proj) setTab('l');" + NL + "})();" + NL + "window.__gvOm={get sc(){return sc},get il(){return il},get proj(){return proj},get LIB(){return LIB},get tplBytes(){return tplBytes},"
                 + "kvGet,kvSet,idb,scLoad,scSave,scNew,scAchieved,ilLoad,ilSave,uid2,openProject,setTab,renderScore,trashProject,cloudKick,defaultMeasures,"
-                + "setRenderTools:f=>{renderTools=f},getRenderTools:()=>renderTools};" + NL + "})();");
+                + "setRenderTools:f=>{renderTools=f},getRenderTools:()=>renderTools,setScList:f=>{scList=f},getScList:()=>scList,setScEditor:f=>{scEditor=f},getScEditor:()=>scEditor};" + NL + "})();");
             }
             armed = true;
             frame.srcdoc = html.replace('<head>', () => '<head><base href="' + auditUrl() + '">');
@@ -275,8 +275,8 @@
         // keep: Projects đã tự mở đúng trang của dự án, đừng chuyển về trang đầu
         if (!keep && frameName === 'timesheet') ready.then(bridge => bridge.go(name));
       }
-      // menu của dự án giữ nguyên cho tới khi chọn dự án khác; rời sang trang chung chỉ bỏ highlight, không tự đổi hay ẩn
-      if (!keep) projNav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', 'false'));
+      // bảng công cụ của dự án chỉ hiện khi đang ở trong một dự án; về List Project hay sang trang chung thì mất
+      if (!keep) window.gvProject?.(null);
       document.querySelector('#hub').hidden = name !== 'projects';
       Object.entries(frames).forEach(([key, frame]) => {
         const hide = key !== frameName;

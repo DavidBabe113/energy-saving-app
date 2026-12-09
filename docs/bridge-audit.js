@@ -18,6 +18,16 @@
   style.textContent = '#tabTT,#bToolsS,#bIssueS,#bLibS,#bHist,#setTabs [data-t="mt"]{display:none!important}';
   document.head.appendChild(style);
   ready.then(() => {
+    if (!G.getScList) return;
+    // Scorecard luôn mở đúng một dự án: không có màn danh sách và không đổi tên được
+    G.setScList(function (box) { box.textContent = ''; parent.gvShow?.('projects'); });
+    const edit = G.getScEditor();
+    G.setScEditor(function (box) {
+      edit.apply(this, arguments);
+      box.querySelectorAll('input.scname').forEach(input => { input.readOnly = true; input.tabIndex = -1; input.style.pointerEvents = 'none'; });
+    });
+  }).catch(() => {});
+  ready.then(() => {
     const draw = G.getRenderTools();
     G.setRenderTools(function () {
       draw.apply(this, arguments);
