@@ -45,6 +45,11 @@
     .pill.main { background:var(--ink); color:var(--invert); }
     #hubNew { flex:none; display:grid; place-items:center; width:40px; height:40px; padding:0; }
     .pill.main:hover { background:#2189ff; border-color:#2189ff; color:#fff; }
+    select.pay { padding:4px 8px; border-radius:999px; font-size:13px; font-weight:700; }
+    select.pay.paid { background:#dff6e3; color:#0a7a1c; border-color:transparent; }
+    select.pay.unpaid { background:#fff0d1; color:#8a5a00; border-color:transparent; }
+    :root[data-theme="dark"] select.pay.paid { background:#10361a; color:#6fe085; }
+    :root[data-theme="dark"] select.pay.unpaid { background:#3a2c0c; color:#f5b72e; }
     .st { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12.5px; font-weight:700; background:var(--field); color:var(--muted); }
     .st.ok { background:#dff6e3; color:#0a7a1c; } .st.doing { background:#dbe9fd; color:#1760c4; } .st.bad { background:#fde0de; color:#b3261e; }
     :root[data-theme="dark"] .st.ok { background:#10361a; color:#6fe085; } :root[data-theme="dark"] .st.doing { background:#0f2848; color:#7db4ff; } :root[data-theme="dark"] .st.bad { background:#3d1614; color:#ff938a; }

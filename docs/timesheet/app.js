@@ -155,8 +155,8 @@ function validateState(data) {
         !TYPES.includes(project.type) || !Array.isArray(project.tasks) || projectIds.has(project.id)) fail();
     project.team ??= "";
     if (!["", ...TEAMS].includes(project.team)) fail();
-    project.deadline ??= ""; project.priority ??= "";
-    if (!(project.deadline === "" || validDate(project.deadline)) || !["", ...PRIORITIES].includes(project.priority)) fail();
+    project.deadline ??= ""; project.priority ??= ""; project.paid ??= ""; project.paidDate ??= "";
+    if (!(project.deadline === "" || validDate(project.deadline)) || !["", ...PRIORITIES].includes(project.priority) || !["", "paid"].includes(project.paid) || !(project.paidDate === "" || validDate(project.paidDate))) fail();
     projectIds.add(project.id);
     for (const task of project.tasks) {
       if (!task || ![task.id, task.name].every(value => str(value) && value.trim()) ||
@@ -489,7 +489,7 @@ function projectHtml() {
   if (!project) { page="projects"; return projectsHtml(); }
   const stats = projectStats(project);
   const cost = sum(project.tasks.map(task => costOf(finalCents(loggedCents(stats.logs,task),task),task)));
-  return '<header class="page-head"><div><div class="actions">'+button("Projects","project-list","text")+badge(project.code)+badge(typeLabel(project.type),"blue")+(project.team?badge(project.team,teamTone(project.team)):"")+priorityBadge(project.priority)+deadlineBadge(project)+'</div><h1>'+e(project.name)+'</h1></div>'+
+  return '<header class="page-head"><div><div class="actions">'+button("Projects","project-list","text")+badge(project.code)+badge(typeLabel(project.type),"blue")+(project.team?badge(project.team,teamTone(project.team)):"")+(project.team==="Outsource"?badge(project.paid?"Paid"+(project.paidDate?" "+formatDate(project.paidDate):""):"Unpaid",project.paid?"green":"amber"):"")+priorityBadge(project.priority)+deadlineBadge(project)+'</div><h1>'+e(project.name)+'</h1></div>'+
     button("Edit project","edit-project")+button("Export Excel","export-xlsx","",'data-scope="project"')+button("Export PDF","export-pdf","",'data-scope="project"')+button("Add template tasks","apply-template")+button("+ Task","new-task","primary")+'</header><div class="metrics '+(cost||project.team==="Outsource"?"five":"four")+'">'+metric("Done",stats.done+" / "+stats.count)+
     metric("Overdue",stats.late)+metric("Hours logged",hours(stats.total))+metric("Final hours",hours(sum(project.tasks.map(task=>finalCents(loggedCents(stats.logs,task),task)))))+(cost||project.team==="Outsource"?metric("Cost",money(cost)):"")+'</div><div class="overview-grid '+"solo"+'">'+
     '<section class="panel"><div class="tabbar" aria-label="Project content">'+
@@ -1120,6 +1120,8 @@ function createProject(opener, project) {
     '<label class="field">Team<select name="team">'+TEAMS.map(team=>'<option value="'+e(team)+'"'+(project?.team===team?" selected":"")+'>'+e(team)+'</option>').join("")+'</select></label>'+
     field("Deadline","deadline",project?.deadline ?? "",'type="date"')+
     '<label class="field">Priority<select name="priority"><option value="">Not set</option>'+PRIORITIES.map(level=>'<option value="'+level+'"'+(project?.priority===level?" selected":"")+'>'+level+'</option>').join("")+'</select></label>'+
+    '<label class="field">Payment<select name="paid"><option value="">Unpaid</option><option value="paid"'+(project?.paid==="paid"?" selected":"")+'>Paid</option></select></label>'+
+    field("Paid on","paidDate",project?.paidDate ?? "",'type="date"')+
     (project ? "" : '<p class="muted">After creating, the project opens on its Tasks tab, where you can update each task and its price.</p>')+
     '<div class="dialog-actions"><button class="btn primary" type="submit">'+(project?"Save project":"Create project")+'</button></div></form>',opener);
 }
@@ -1562,7 +1564,8 @@ document.addEventListener("submit", event => {
     if (!code) {notify("Enter a project code.",true); return;}
     const deadline = String(fields.get("deadline") || ""), priority = String(fields.get("priority") || "");
     if (deadline && !validDate(deadline)) { notify("Choose a valid deadline.",true); return; }
-    const details = {code, name, type:fields.get("type"), team:TEAMS.includes(fields.get("team")) ? fields.get("team") : TEAMS[0], deadline, priority:PRIORITIES.includes(priority) ? priority : ""};
+    const details = {code, name, type:fields.get("type"), team:TEAMS.includes(fields.get("team")) ? fields.get("team") : TEAMS[0], deadline, priority:PRIORITIES.includes(priority) ? priority : "", paid:fields.get("paid") === "paid" ? "paid" : ""};
+    details.paidDate = details.paid ? String(fields.get("paidDate") || today()) : "";
     const editing = form.dataset.id;
     const parsed = editing ? [] : parseTaskList(taskLines(templateKey(details.type, details.team)));
     const project = {id:newId(), ...details, tasks:parsed.map(newTask)};

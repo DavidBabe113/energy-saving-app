@@ -40,16 +40,16 @@ const Hub = (() => {
     const total = f => shown.reduce((s, r) => s + (f(r) || 0), 0);
     const card = (label, value) => `<div class="card"><span>${label}</span><b>${value}</b></div>`;
     $('#hubTotals').innerHTML = card('Projects', shown.length)
-      + card('Hours logged', num(total(r => r.ts?.hours), 2) + ' h')
+      + card('Final hours', num(total(r => r.ts?.finalHours), 2) + ' h')
       + card('Tasks done', `${total(r => r.ts?.done)} / ${total(r => r.ts?.count)}`)
-      + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫') : '')
+      + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫') + card('Not paid yet', num(total(r => r.ts && !r.ts.paid ? r.ts.cost : 0), 0) + ' ₫') : '')
       + card('Overdue tasks', total(r => r.ts?.late))
       + card('With energy calculation', shown.filter(r => r.energy.length).length);
     const body = shown.map(r => {
       const t = r.ts, e = r.energy[0];
       const i = rows.indexOf(r);
       return `<tr data-i="${i}"${{ ok: ' class="done"', doing: ' class="doing"', bad: ' class="late"' }[statusOf(t)[1]] || ''}><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.code || '-')}</td><td>${esc(t?.type || e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
-        + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.hours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td>` : '')
+        + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<select class="pay ${t.paid ? 'paid' : 'unpaid'}" data-pay="${i}" aria-label="Payment of ${esc(r.name)}"><option value="">Unpaid</option><option value="paid"${t.paid ? ' selected' : ''}>Paid${t.paidDate ? ' ' + dmy(t.paidDate) : ''}</option></select>` : '-'}</td>` : '')
         + `<td>${e ? esc(e.revision) + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
         + `<td class="n">${e && e.base ? num(e.saving * 100) + '%' : '-'}</td><td class="n">${e ? esc(e.points) : '-'}</td>`
         + `<td class="acts"><button data-act="timesheet" class="${t ? 'on' : ''}">${t ? 'Timesheet' : '+ Timesheet'}</button>`
@@ -57,7 +57,7 @@ const Hub = (() => {
         + `<button data-act="rename" class="icon" title="Rename">✎</button><button data-act="delete" class="icon" title="Delete">✕</button></td></tr>`;
     }).join('');
     $('#hubTable').innerHTML = shown.length
-      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th>' : '') + '<th>Energy rev</th><th>% Saving</th><th>Points</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
+      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy rev</th><th>% Saving</th><th>Points</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
       : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click + to add one.'}</p>`;
   }
 
@@ -138,6 +138,13 @@ const Hub = (() => {
       ts.exportProjects(ids, format, team === 'Outsource', label);
       if (format === 'pdf') show('projects');
     };
+    $('#hubTable').addEventListener('change', async event => {
+      const pick = event.target.closest('select[data-pay]');
+      if (!pick) return;
+      const r = rows[Number(pick.dataset.pay)];
+      (await tool('timesheet')).setPaid(r.ts.id, pick.value === 'paid');
+      await refresh();
+    });
     $('#hubXlsx').addEventListener('click', () => exportList('xlsx').catch(fail));
     $('#hubPdf').addEventListener('click', () => exportList('pdf').catch(fail));
     $('#hubNew').addEventListener('click', () => newProject().catch(fail));
@@ -145,6 +152,7 @@ const Hub = (() => {
       if (event.submitter?.value === 'ok') create(event.target).catch(fail);
     });
     $('#hubTable').addEventListener('click', event => {
+      if (event.target.closest('select[data-pay]')) return;
       const button = event.target.closest('button[data-act]');
       const line = event.target.closest('tr[data-i]');
       if (!line) return;
