@@ -1,0 +1,158 @@
+'use strict';
+// Sign-in gate + cloud sync. Everything the apps keep in this browser (localStorage and the
+// LEED O&M IndexedDB) is copied to the signed-in user's own rows in Supabase (row level security),
+// so the same data shows on every device. Nothing is readable without signing in.
+(() => {
+  const URL_ = 'https://kaznoxqxkfnelvotxqqt.supabase.co';
+  const KEY = 'sb_publishable_Eg_DlWDOOjc0iC-ANP0V0A_sVnpznLw';   // publishable key: safe to ship, data is protected by RLS
+  const TABLE = 'gvpm_store';
+  const SKIP = /^(sb-|gvsync)|theme|gkey|gmodel|gv-om-cur|gv-om-lang/;
+  const META = 'gvsync.meta';
+  let sb, user, busy = false;
+
+  const style = document.createElement('style');
+  style.textContent = `#gate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#000;color:#fff;font-family:system-ui,sans-serif}
+  #gate form{width:min(360px,90vw);display:grid;gap:12px}
+  #gate h1{margin:0 0 4px;font-size:28px;font-weight:900;letter-spacing:-.5px}
+  #gate p{margin:0 0 8px;color:#9aa0a6;font-size:14px}
+  #gate input{padding:12px 14px;border-radius:12px;border:1px solid #333;background:#161616;color:#fff;font-size:15px}
+  #gate button{padding:12px;border-radius:999px;border:0;font-weight:800;font-size:15px;cursor:pointer;background:#fff;color:#000}
+  #gate button.alt{background:transparent;color:#9aa0a6;font-weight:600}
+  #gate .msg{min-height:18px;color:#ff8a8a;font-size:13px}
+  #syncState{position:fixed;left:14px;bottom:62px;z-index:50;font:600 11px system-ui;color:#8a8f98;max-width:190px}
+  #syncState button{all:unset;cursor:pointer;text-decoration:underline;margin-left:6px}`;
+  document.head.appendChild(style);
+
+  const gate = document.createElement('div');
+  gate.id = 'gate';
+  gate.innerHTML = `<form><h1>Project Management</h1><p id="gateHint">Sign in to open your projects. Your data syncs across devices.</p>
+    <input id="gEmail" type="email" placeholder="Email" autocomplete="username" required>
+    <input id="gPass" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password" required minlength="6">
+    <div class="msg" id="gMsg"></div><button id="gGo" type="submit">Sign in</button><button type="button" class="alt" id="gSwap">New here? Create account</button></form>`;
+  document.documentElement.appendChild(gate);
+  let creating = false;
+  const $ = id => document.getElementById(id);
+  $('gSwap').onclick = () => {
+    creating = !creating;
+    $('gGo').textContent = creating ? 'Create account' : 'Sign in';
+    $('gSwap').textContent = creating ? 'Have an account? Sign in' : 'New here? Create account';
+    $('gMsg').textContent = '';
+  };
+
+  // ---------- local data ----------
+  const meta = () => { try { return JSON.parse(localStorage.getItem(META) || '{}'); } catch { return {}; } };
+  const saveMeta = m => localStorage.setItem(META, JSON.stringify(m));
+  const hash = text => { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0; return String(h) + ':' + text.length; };
+  const idb = () => new Promise((resolve, reject) => {
+    const req = indexedDB.open('gv-report-om', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const plain = value => { let ok = true; const text = JSON.stringify(value, (k, v) => { if (v instanceof Blob || v instanceof ArrayBuffer || ArrayBuffer.isView(v)) ok = false; return v; }); return ok ? text : null; };
+  async function snapshot() {
+    const out = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!SKIP.test(k)) out['ls:' + k] = JSON.stringify({ s: localStorage.getItem(k) });
+    }
+    try {
+      const db = await idb();
+      await new Promise(resolve => {
+        const store = db.transaction('kv').objectStore('kv'), keys = store.getAllKeys(), vals = store.getAll();
+        vals.onsuccess = () => { keys.result.forEach((k, i) => { const t = plain(vals.result[i]); if (t) out['idb:' + k] = JSON.stringify({ v: JSON.parse(t) }); }); resolve(); };
+        vals.onerror = resolve;
+      });
+      db.close();
+    } catch { /* no O&M data on this device yet */ }
+    return out;
+  }
+  async function apply(key, value) {
+    if (key.startsWith('ls:')) { localStorage.setItem(key.slice(3), value.s); return; }
+    const db = await idb();
+    await new Promise(resolve => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(value.v, key.slice(4)); tx.oncomplete = resolve; tx.onerror = resolve; });
+    db.close();
+  }
+
+  // ---------- sync ----------
+  function note(text, withOut) {
+    let el = $('syncState');
+    if (!el) { el = document.createElement('div'); el.id = 'syncState'; document.body.appendChild(el); }
+    el.innerHTML = text + (withOut ? '<button id="gOut">Sign out</button>' : '');
+    if (withOut) $('gOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  }
+  async function pull() {
+    const { data, error } = await sb.from(TABLE).select('key,value,updated_at');
+    if (error) throw error;
+    const m = meta(), local = await snapshot();
+    let changed = 0;
+    for (const row of data) {
+      const text = JSON.stringify(row.value), mine = m[row.key];
+      if (local[row.key] === text) { m[row.key] = { h: hash(text), at: row.updated_at }; continue; }
+      const dirty = mine && local[row.key] && hash(local[row.key]) !== mine.h;     // edited here since the last sync
+      if (dirty && mine.at >= row.updated_at) continue;
+      if (!mine && local[row.key]) localStorage.setItem('gvsync.backup.' + row.key, local[row.key]);   // first sync: keep the old copy
+      await apply(row.key, row.value);
+      m[row.key] = { h: hash(text), at: row.updated_at };
+      changed++;
+    }
+    saveMeta(m);
+    return changed;
+  }
+  async function push() {
+    const m = meta(), local = await snapshot(), rows = [];
+    for (const [k, text] of Object.entries(local)) {
+      const h = hash(text);
+      if (!m[k] || m[k].h !== h) rows.push({ key: k, value: JSON.parse(text), user_id: user.id, updated_at: new Date().toISOString() });
+    }
+    for (let i = 0; i < rows.length; i += 20) {
+      const part = rows.slice(i, i + 20);
+      const { error } = await sb.from(TABLE).upsert(part, { onConflict: 'user_id,key' });
+      if (error) throw error;
+      part.forEach(r => { m[r.key] = { h: hash(JSON.stringify(r.value)), at: r.updated_at }; });
+    }
+    saveMeta(m);
+    return rows.length;
+  }
+  async function cycle(first) {
+    if (busy) return;
+    busy = true;
+    try {
+      const got = await pull();
+      if (got && first && !sessionStorage.getItem('gvsync.reloaded')) { sessionStorage.setItem('gvsync.reloaded', '1'); location.reload(); return; }
+      if (got && !first) { location.reload(); return; }
+      await push();
+      note('Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + user.email, true);
+    } catch (err) { note('Sync failed: ' + (err.message || err), true); }
+    busy = false;
+  }
+
+  async function start(session) {
+    user = session.user;
+    gate.remove();
+    note('Syncing…', true);
+    await cycle(true);
+    sessionStorage.removeItem('gvsync.reloaded');
+    setInterval(() => cycle(false), 8000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) cycle(false); });
+  }
+
+  const lib = document.createElement('script');
+  lib.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+  lib.onload = async () => {
+    sb = window.supabase.createClient(URL_, KEY);
+    const { data } = await sb.auth.getSession();
+    if (data.session) { start(data.session); return; }
+    gate.querySelector('form').onsubmit = async ev => {
+      ev.preventDefault();
+      $('gMsg').textContent = '';
+      const email = $('gEmail').value.trim(), password = $('gPass').value;
+      const res = creating ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+      if (res.error) { $('gMsg').textContent = res.error.message; return; }
+      if (!res.data.session) { $('gMsg').style.color = '#8ee09a'; $('gMsg').textContent = 'Check your email to confirm, then sign in.'; return; }
+      start(res.data.session);
+    };
+  };
+  lib.onerror = () => { $('gMsg').textContent = 'Cannot reach the sign-in service. Check the internet connection.'; };
+  document.head.appendChild(lib);
+})();
