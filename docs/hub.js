@@ -7,7 +7,7 @@ const Hub = (() => {
   const key = name => String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const num = (v, digits = 1) => Number(v).toLocaleString('en-US', { maximumFractionDigits: digits });
   const dmy = iso => (iso ? iso.split('-').reverse().join('/') : '-');
-  let rows = [], run = 0, tool, team = 'GreenViet', teams = [];
+  let rows = [], shownRows = [], run = 0, tool, team = 'GreenViet', teams = [];
   const teamOf = r => r.ts?.team || 'GreenViet';
   const statusOf = t => !t ? ['-', ''] : !t.count ? ['No tasks', ''] : t.done === t.count ? ['Done', 'ok'] : t.late ? ['Late', 'bad'] : t.done || t.hours ? ['In progress', 'doing'] : ['Not started', ''];
 
@@ -36,18 +36,20 @@ const Hub = (() => {
   function draw() {
     const search = key($('#hubSearch').value);
     const shown = rows.filter(r => (team === 'All' || teamOf(r) === team) && key(`${r.name} ${r.ts?.code || ''} ${r.ts?.type || ''} ${r.energy[0]?.type || ''}`).includes(search));
+    shownRows = shown;
     const total = f => shown.reduce((s, r) => s + (f(r) || 0), 0);
     const card = (label, value) => `<div class="card"><span>${label}</span><b>${value}</b></div>`;
     $('#hubTotals').innerHTML = card('Projects', shown.length)
       + card('Hours logged', num(total(r => r.ts?.hours), 2) + ' h')
       + card('Tasks done', `${total(r => r.ts?.done)} / ${total(r => r.ts?.count)}`)
+      + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫') : '')
       + card('Overdue tasks', total(r => r.ts?.late))
       + card('With energy calculation', shown.filter(r => r.energy.length).length);
     const body = shown.map(r => {
       const t = r.ts, e = r.energy[0];
       const i = rows.indexOf(r);
-      return `<tr data-i="${i}"${statusOf(t)[1] === 'ok' ? ' class="done"' : ''}><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.code || '-')}</td><td>${esc(t?.type || e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
-        + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.hours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>`
+      return `<tr data-i="${i}"${{ ok: ' class="done"', doing: ' class="doing"', bad: ' class="late"' }[statusOf(t)[1]] || ''}><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.code || '-')}</td><td>${esc(t?.type || e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
+        + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.hours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td>` : '')
         + `<td>${e ? esc(e.revision) + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
         + `<td class="n">${e && e.base ? num(e.saving * 100) + '%' : '-'}</td><td class="n">${e ? esc(e.points) : '-'}</td>`
         + `<td class="acts"><button data-act="timesheet" class="${t ? 'on' : ''}">${t ? 'Timesheet' : '+ Timesheet'}</button>`
@@ -55,7 +57,7 @@ const Hub = (() => {
         + `<button data-act="rename" class="icon" title="Rename">✎</button><button data-act="delete" class="icon" title="Delete">✕</button></td></tr>`;
     }).join('');
     $('#hubTable').innerHTML = shown.length
-      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Hours</th><th>Deadline</th><th>Energy rev</th><th>% Saving</th><th>Points</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
+      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th>' : '') + '<th>Energy rev</th><th>% Saving</th><th>Points</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
       : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click + to add one.'}</p>`;
   }
 
@@ -126,6 +128,18 @@ const Hub = (() => {
 
     const fail = err => message(err.message);
     $('#hubSearch').addEventListener('input', draw);
+    const exportList = async format => {
+      const ids = shownRows.map(r => r.ts?.id).filter(Boolean);
+      if (!ids.length) { message('No project to export.'); return; }
+      const label = { GreenViet: 'GreenViet', Outsource: 'Outsource', Personal: 'Private', All: 'All' }[team];
+      const ts = await tool('timesheet');
+      // PDF: cửa sổ in mở trong khung Timesheet nên khung đó phải đang hiện
+      if (format === 'pdf') show('timesheet', true);
+      ts.exportProjects(ids, format, team === 'Outsource', label);
+      if (format === 'pdf') show('projects');
+    };
+    $('#hubXlsx').addEventListener('click', () => exportList('xlsx').catch(fail));
+    $('#hubPdf').addEventListener('click', () => exportList('pdf').catch(fail));
     $('#hubNew').addEventListener('click', () => newProject().catch(fail));
     $('#hubDialog form').addEventListener('submit', event => {
       if (event.submitter?.value === 'ok') create(event.target).catch(fail);

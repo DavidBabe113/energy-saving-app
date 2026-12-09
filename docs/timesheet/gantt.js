@@ -203,7 +203,7 @@ function ganttGrid(rows) {
       ? '<span><input class="gx-input" type="number" min="1" max="999" step="1" value="' + (row.days || "") + '" placeholder="days" ' + attrs + ' data-field="days" aria-label="Duration in working days of ' + e(row.name) + '"></span>' +
         dateInput("start", row.task.start, "Start") + dateInput("due", row.task.due, "Finish", late || soon ? " gx-late" : "")
       : '<span>' + days + '</span><span>' + gxDate(row.task.start) + '</span><span' + (late || soon ? ' class="gx-late"' : "") + '>' + gxDate(row.task.due) + '</span>';
-    return '<div class="gx-row' + (finished ? " gx-done-row" : soon ? " gx-soon-row" : late ? " gx-late-row" : "") + '" ' + cols + '>' + number + '<span class="gx-name" ' + pad + '>' + mark + '<button type="button" class="gx-link' + (late ? " gx-late" : soon ? " gx-soon" : finished ? " gx-finished" : "") + '" data-action="gantt-edit" data-id="' + e(row.task.id) + '" title="' + e(row.name + (late ? " (late)" : "")) + '">' + e(row.name) + '</button></span>' +
+    return '<div class="gx-row' + (finished ? " gx-done-row" : late ? " gx-late-row" : soon ? " gx-soon-row" : row.task.status === "Đang thực hiện" ? " gx-doing-row" : row.task.status === "Chờ duyệt" ? " gx-review-row" : "") + '" ' + cols + '>' + number + '<span class="gx-name" ' + pad + '>' + mark + '<button type="button" class="gx-link' + (late ? " gx-late" : soon ? " gx-soon" : finished ? " gx-finished" : "") + '" data-action="gantt-edit" data-id="' + e(row.task.id) + '" title="' + e(row.name + (late ? " (late)" : "")) + '">' + e(row.name) + '</button></span>' +
       cells + '<span title="Predecessors">' + e(after) + '</span></div>';
   }).join("");
 }

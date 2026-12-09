@@ -62,7 +62,11 @@
     tbody tr { cursor:pointer; }
     tbody tr:hover { background:var(--paper); }
     tbody tr.done > td { background:#e3f6e7; }
+    tbody tr.doing > td { background:#e6f0fd; }
+    tbody tr.late > td { background:#fde8e6; }
     :root[data-theme="dark"] tbody tr.done > td { background:#12301b; }
+    :root[data-theme="dark"] tbody tr.doing > td { background:#10243f; }
+    :root[data-theme="dark"] tbody tr.late > td { background:#3a1715; }
     td small { color:var(--muted); }
     .acts button { border:1px solid var(--line); padding:5px 13px; margin-right:6px; font-size:13px; color:var(--muted); }
     .acts button.on { border-color:var(--ink); color:var(--ink); }
@@ -98,6 +102,8 @@
         <h1>List Project</h1>
         <select id="hubTeam" aria-label="Project type"><option value="GreenViet">GreenViet</option><option value="Outsource">Outsource</option><option value="Personal">Private</option><option value="All">All</option></select>
         <input type="search" id="hubSearch" placeholder="Search name, code, service" aria-label="Search projects">
+        <button type="button" class="pill" id="hubXlsx" title="Export the projects shown to Excel">Excel</button>
+        <button type="button" class="pill" id="hubPdf" title="Export the projects shown to PDF">PDF</button>
         <button type="button" class="pill main" id="hubNew" title="New project" aria-label="New project"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
       </div>
       <p id="hubNote" hidden></p>

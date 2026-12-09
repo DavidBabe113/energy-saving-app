@@ -517,11 +517,13 @@ function statusSelect(task) {
   return '<select class="status-select '+statusTone(task.status)+'" data-status-task="'+e(task.id)+'" aria-label="Status of '+e(task.name)+'">'+
     '<option value="">'+statusLabel("")+'</option>'+STATUSES.map(status => '<option value="'+e(status)+'"'+(status===task.status?" selected":"")+'>'+e(statusLabel(status))+'</option>').join("")+'</select>';
 }
+// Whole-row colour by status: done green, late red, in progress blue, pending review amber.
+const rowTone = task => task.status === "Hoàn thành" ? "row-done" : task.due && task.due < today() ? "row-late" : ({"Đang thực hiện":"row-doing", "Chờ duyệt":"row-review"})[task.status] ?? "";
 function taskTable(project, logs) {
   return '<table class="task-table"><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Status</th><th>Hours</th><th>Budget (h)</th><th>Multiplier</th><th>Final hours</th><th>Price / h</th><th>Cost</th></tr></thead><tbody>'+
     (project.tasks.length?project.tasks.map(task=>{
       const logged = loggedCents(logs, task);
-      return '<tr class="click-row'+(task.status==="Hoàn thành"?" row-done":"")+'" data-open-task="'+e(task.id)+'" tabindex="0" title="Open task details"><td><strong>'+e(task.name)+'</strong></td>'+
+      return '<tr class="click-row '+rowTone(task)+'" data-open-task="'+e(task.id)+'" tabindex="0" title="Open task details"><td><strong>'+e(task.name)+'</strong></td>'+
       '<td>'+e(task.owner||"—")+'</td><td>'+(task.due?formatDate(task.due):"—")+'</td><td>'+statusSelect(task)+
       '</td><td class="total">'+hours(logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" value="'+taskBudget(task)+'" data-budget-task="'+e(task.id)+'" aria-label="Hour budget of '+e(task.name)+'"> '+budgetBadge(task,logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" value="'+taskMultiplier(task)+'" data-mult-task="'+e(task.id)+'" aria-label="Multiplier of '+e(task.name)+'"></td><td class="total"><strong>'+hours(finalCents(logged,task))+'</strong></td><td class="total"><input class="cell-input wide" type="number" min="0" max="1000000000" step="1000" inputmode="numeric" value="'+taskPrice(task)+'" data-price-task="'+e(task.id)+'" aria-label="Price per hour of '+e(task.name)+'"></td><td class="total"><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></td></tr>';
     }).join(""):
