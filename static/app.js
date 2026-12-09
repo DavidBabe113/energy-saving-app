@@ -563,17 +563,6 @@ async function doExport() {
   }
 }
 
-/* tăng revision và lưu lại số liệu hiện tại của dự án */
-async function updateRevision(id) {
-  if (id !== currentId) await openProject(id);
-  // the date of the project is the date of its last update
-  data.general.date = today();
-  const dateBox = $('#general [data-k="date"]');
-  if (dateBox) dateBox.value = toIso(data.general.date);
-  addHistory('Revision');
-  await flush();
-  status(t('Updated to {rev}', { rev: data.general.revision }), 'ok');
-}
 function duplicateProject(source) {
   const copy = JSON.parse(JSON.stringify(source));
   copy.general.project = (copy.general.project || 'Project') + ' - copy';
@@ -608,7 +597,6 @@ function bindActions() {
   $('#btnExport').addEventListener('click', doExport);
   $('#projectList').addEventListener('change', e => openProject(e.target.value).catch(err => status(t('Cannot open the project: {error}', { error: err.message }), 'err')));
   $('#btnNew').addEventListener('click', () => createProject(blank()));
-  $('#btnRevision').addEventListener('click', () => updateRevision(currentId));
   $('#btnCopy').addEventListener('click', () => duplicateProject(data));
   $('#btnDelete').addEventListener('click', () => deleteProject(currentId, data.general.project));
   window.addEventListener('pagehide', () => flush(true));

@@ -208,7 +208,11 @@ async function saveVersion() {
   button.disabled = true;
   try {
     status('');
-    addHistory('Save');
+    // saving the same project is a new revision, dated today
+    data.general.date = today();
+    const dateBox = $('#general [data-k="date"]');
+    if (dateBox) dateBox.value = toIso(data.general.date);
+    addHistory('Revision');
     await flush();
     const failed = $('#status').classList.contains('err') && !$('#status').hidden;
     if (!failed) status(t('Saved and recorded in the History log (entry {n}, {time})', { n: data.history.length, time: timeText(data.history[data.history.length - 1].time) }), 'ok');

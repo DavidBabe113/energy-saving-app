@@ -703,3 +703,14 @@ input[type="date"]::-webkit-calendar-picker-indicator { pointer-events:none; }
 [data-theme="dark"] .task-table tr.row-late > td:first-child strong { color:#ff938a; }
 [data-theme="dark"] .task-table tr.row-doing > td:first-child strong { color:#7db4ff; }
 [data-theme="dark"] .task-table tr.row-review > td:first-child strong { color:#f5b72e; }
+
+/* project page: actions on the top row; one Export menu */
+.project-head { display:block; }
+.project-head .head-row { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+.project-head h1 { margin:0; }
+details.menu { position:relative; }
+details.menu > summary { list-style:none; cursor:pointer; user-select:none; }
+details.menu > summary::-webkit-details-marker { display:none; }
+.menu-list { position:absolute; right:0; top:calc(100% + 6px); z-index:30; display:grid; gap:2px; min-width:130px; padding:6px; background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:0 12px 30px rgba(0,0,0,.2); }
+[data-theme="dark"] .menu-list { background:#1c1c1f; }
+.menu-list .btn { width:100%; justify-content:flex-start; text-align:left; border-color:transparent; }

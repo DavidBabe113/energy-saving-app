@@ -18,6 +18,7 @@ const TEAMS = ["GreenViet", "Outsource", "Personal"];
 const TEMPLATE_KEYS = [...TYPES, "Outsource", "Personal"];
 const teamTone = team => ({Outsource:"amber", Personal:"blue"})[team] || "green";
 const PRIORITIES = ["High", "Medium", "Low"];
+const RATINGS = ["NC", "CS", "School", "Healthcare"];   // LEED BD+C rating systems
 const PRIORITY_RANK = {High:0, Medium:1, Low:2, "":3};
 const STATUSES = ["Chưa bắt đầu","Đang thực hiện","Chờ duyệt","Hoàn thành"];
 const MAX_DAY = 2400;
@@ -155,8 +156,8 @@ function validateState(data) {
         !TYPES.includes(project.type) || !Array.isArray(project.tasks) || projectIds.has(project.id)) fail();
     project.team ??= "";
     if (!["", ...TEAMS].includes(project.team)) fail();
-    project.deadline ??= ""; project.priority ??= ""; project.paid ??= ""; project.paidDate ??= "";
-    if (!(project.deadline === "" || validDate(project.deadline)) || !["", ...PRIORITIES].includes(project.priority) || !["", "paid"].includes(project.paid) || !(project.paidDate === "" || validDate(project.paidDate))) fail();
+    project.deadline ??= ""; project.priority ??= ""; project.paid ??= ""; project.paidDate ??= ""; project.rating ??= "";
+    if (!(project.deadline === "" || validDate(project.deadline)) || !["", ...PRIORITIES].includes(project.priority) || !["", ...RATINGS].includes(project.rating) || !["", "paid"].includes(project.paid) || !(project.paidDate === "" || validDate(project.paidDate))) fail();
     projectIds.add(project.id);
     for (const task of project.tasks) {
       if (!task || ![task.id, task.name].every(value => str(value) && value.trim()) ||
@@ -489,8 +490,8 @@ function projectHtml() {
   if (!project) { page="projects"; return projectsHtml(); }
   const stats = projectStats(project);
   const cost = sum(project.tasks.map(task => costOf(finalCents(loggedCents(stats.logs,task),task),task)));
-  return '<header class="page-head"><div><div class="actions">'+button("Projects","project-list","text")+badge(project.code)+badge(typeLabel(project.type),"blue")+(project.team?badge(project.team,teamTone(project.team)):"")+(project.team==="Outsource"?badge(project.paid?"Paid"+(project.paidDate?" "+formatDate(project.paidDate):""):"Unpaid",project.paid?"green":"amber"):"")+priorityBadge(project.priority)+deadlineBadge(project)+'</div><h1>'+e(project.name)+'</h1></div>'+
-    button("Edit project","edit-project")+button("Export Excel","export-xlsx","",'data-scope="project"')+button("Export PDF","export-pdf","",'data-scope="project"')+button("Add template tasks","apply-template")+button("+ Task","new-task","primary")+'</header><div class="metrics '+(cost||project.team==="Outsource"?"five":"four")+'">'+metric("Done",stats.done+" / "+stats.count)+
+  return '<header class="page-head project-head"><div class="head-row"><div class="actions">'+button("Projects","project-list","text")+badge(project.code)+badge(typeLabel(project.type)+(project.rating?" · "+project.rating:""),"blue")+(project.team?badge(project.team,teamTone(project.team)):"")+(project.team==="Outsource"?badge(project.paid?"Paid"+(project.paidDate?" "+formatDate(project.paidDate):""):"Unpaid",project.paid?"green":"amber"):"")+priorityBadge(project.priority)+deadlineBadge(project)+'</div><div class="actions">'+
+    button("Edit project","edit-project")+exportMenu('data-scope="project"')+button("Add template tasks","apply-template")+button("+ Task","new-task","primary")+'</div></div>'+'<h1>'+e(project.name)+'</h1>'+'</header><div class="metrics '+(cost||project.team==="Outsource"?"five":"four")+'">'+metric("Done",stats.done+" / "+stats.count)+
     metric("Overdue",stats.late)+metric("Hours logged",hours(stats.total))+metric("Final hours",hours(sum(project.tasks.map(task=>finalCents(loggedCents(stats.logs,task),task)))))+(cost||project.team==="Outsource"?metric("Cost",money(cost)):"")+'</div><div class="overview-grid '+"solo"+'">'+
     '<section class="panel"><div class="tabbar" aria-label="Project content">'+
     button("Tasks","project-tab",projectTab==="tasks"?"soft":"",'data-tab="tasks" aria-pressed="'+(projectTab==="tasks")+'"')+
@@ -519,6 +520,10 @@ function statusSelect(task) {
 }
 // Whole-row colour by status: done green, late red, in progress blue, pending review amber.
 const rowTone = task => task.status === "Hoàn thành" ? "row-done" : task.due && task.due < today() ? "row-late" : ({"Đang thực hiện":"row-doing", "Chờ duyệt":"row-review"})[task.status] ?? "";
+// One Export button with Excel and PDF inside (attrs go on both items)
+function exportMenu(attrs, xlsx = "export-xlsx", pdf = "export-pdf") {
+  return '<details class="menu"><summary class="btn">Export ▾</summary><div class="menu-list">'+button("Excel",xlsx,"",attrs)+button("PDF",pdf,"",attrs)+'</div></details>';
+}
 function taskTable(project, logs) {
   return '<table class="task-table"><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Status</th><th>Hours</th><th>Budget (h)</th><th>Multiplier</th><th>Final hours</th><th>Price / h</th><th>Cost</th></tr></thead><tbody>'+
     (project.tasks.length?project.tasks.map(task=>{
@@ -681,8 +686,8 @@ function summaryHtml() {
     value:sum(workLog(new Set([task.id])).map(entry => entry.value))}))).filter(item => item.value).sort((a,b) => b.value - a.value);
   const shown = taskHours.slice(0,15);
   const attention = [...late.sort((a,b) => a.plan.days - b.plan.days), ...soon.sort((a,b) => a.plan.days - b.plan.days)];
-  return '<header class="page-head"><div><h1>Summary</h1><p class="subtitle">Hours and schedule status for '+(summaryTeam ? summaryTeam+' projects' : 'all projects')+'. Only saved hours are counted.</p></div><select id="summary-team" aria-label="Team">'+
-      [["GreenViet","GreenViet"],["Outsource","Outsource"],["Personal","Private"],["","All"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select></header>'+
+  return '<header class="page-head"><div><h1>Summary</h1><p class="subtitle">Hours and schedule status for '+(summaryTeam ? summaryTeam+' projects' : 'all projects')+'. Only saved hours are counted.</p></div><div class="actions"><select id="summary-team" aria-label="Team">'+
+      [["GreenViet","GreenViet"],["Outsource","Outsource"],["Personal","Private"],["","All"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select>'+exportMenu('',"summary-xlsx","summary-pdf")+'</div></header>'+
     '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2></div>'+ganttView(scope)+'</section>'+
     '<div class="metrics '+(summaryTeam==="Outsource"?"five":"four")+'">'+metric("Hours logged",hours(totalHours))+metric("Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
     metric("Late tasks",late.length)+metric("Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?metric("Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task))))))):"")+'</div>'+
@@ -786,6 +791,39 @@ function workbookFor(project, tasks) {
     {name:"Hours log", widths:[12,34,10,10,50], rows:log}
   ]);
 }
+// List of projects to Excel or PDF (Summary and List Project). Cost and payment columns only when withCost.
+function exportProjectList(projects, format, withCost, label) {
+  const items = projects.map(p => {
+    const s = projectStats(p);
+    let final = 0, cost = 0;
+    for (const task of p.tasks) { const f = finalCents(loggedCents(s.logs, task), task); final += f; cost += costOf(f, task); }
+    return {p, s, final, cost};
+  });
+  if (!items.length) { notify("No project to export.", true); return false; }
+  const stamp = today(), name = "projects-" + safeName(label || "all") + "-" + stamp, paidText = p => p.paid === "paid" ? "Paid" : "Unpaid";
+  if (format === "xlsx") {
+    const B = text => ({v:text, s:1}), first = 5, last = first + items.length - 1;
+    const rows = [[B("Projects"), label || "All"], [B("Exported"), formatDate(stamp)], [],
+      ["Code","Project","Service","Team","Tasks done","Hours logged","Final hours"].concat(withCost ? ["Cost (VND)","Payment","Paid on"] : []).map(B),
+      ...items.map(({p, s, final, cost}) => [p.code, p.name, typeLabel(p.type)+(p.rating?" · "+p.rating:""), p.team || "GreenViet", s.done+" / "+s.count, {v:s.total/100, s:2}, {v:final/100, s:2}].concat(withCost ? [{v:cost, s:0}, paidText(p), p.paidDate ? formatDate(p.paidDate) : ""] : [])),
+      [B("Total"),"","","","", {f:"SUM(F"+first+":F"+last+")", v:sum(items.map(i=>i.s.total))/100, s:3}, {f:"SUM(G"+first+":G"+last+")", v:sum(items.map(i=>i.final))/100, s:3}].concat(withCost ? [{f:"SUM(H"+first+":H"+last+")", v:sum(items.map(i=>i.cost)), s:3}] : [])];
+    download(buildXlsx([{name:"Projects", widths:[10,36,18,14,12,14,14,18,12,12], rows}]), name + ".xlsx");
+    notify("Excel file created.");
+    return true;
+  }
+  let box = document.getElementById("print-report");
+  if (!box) { box = document.createElement("div"); box.id = "print-report"; document.body.append(box); }
+  box.innerHTML = '<h1>Projects'+(label ? " · "+e(label) : "")+'</h1><p class="muted">Exported '+formatDate(stamp)+'</p><table><thead><tr><th>Code</th><th>Project</th><th>Service</th><th>Tasks done</th><th>Hours</th><th>Final hours</th>'+(withCost ? "<th>Cost</th><th>Payment</th>" : "")+'</tr></thead><tbody>'+
+    items.map(({p, s, final, cost}) => '<tr><td>'+e(p.code)+'</td><td>'+e(p.name)+'</td><td>'+e(typeLabel(p.type)+(p.rating?" · "+p.rating:""))+'</td><td class="num">'+s.done+' / '+s.count+'</td><td class="num">'+hours(s.total)+'</td><td class="num">'+hours(final)+'</td>'+(withCost ? '<td class="num"><strong>'+money(cost)+'</strong></td><td>'+paidText(p)+(p.paid === "paid" && p.paidDate ? " "+formatDate(p.paidDate) : "")+'</td>' : "")+'</tr>').join("")+
+    '<tr class="sum"><td colspan="4">Total</td><td class="num">'+hours(sum(items.map(i=>i.s.total)))+'</td><td class="num">'+hours(sum(items.map(i=>i.final)))+'</td>'+(withCost ? '<td class="num">'+money(sum(items.map(i=>i.cost)))+'</td><td>Unpaid '+money(sum(items.filter(i=>i.p.paid !== "paid").map(i=>i.cost)))+'</td>' : "")+'</tr></tbody></table>';
+  document.body.classList.add("printing");
+  const done = () => { document.body.classList.remove("printing"); box.innerHTML = ""; window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  notify("In the print window, choose Save as PDF.");
+  window.print();
+  return true;
+}
+const summaryScope = () => summaryTeam ? state.projects.filter(project => (project.team || "GreenViet") === summaryTeam) : state.projects;
 function download(blob, name) {
   const url = URL.createObjectURL(blob), link = document.createElement("a");
   link.href = url; link.download = name; link.click();
@@ -1117,6 +1155,7 @@ function createProject(opener, project) {
     field("Project code","code",project?.code ?? "",'required autofocus maxlength="30"')+
     field("Project name","name",project?.name ?? "",'required maxlength="140"')+
     '<label class="field">Service<select name="type">'+TYPES.map(type=>'<option value="'+e(type)+'"'+(project?.type===type?" selected":"")+'>'+e(typeLabel(type))+'</option>').join("")+'</select></label>'+
+    '<label class="field" id="rating-field"'+(project?.type==="LEED BD+C"?"":" hidden")+'>LEED rating<select name="rating">'+RATINGS.map(rating=>'<option value="'+rating+'"'+(project?.rating===rating?" selected":"")+'>'+rating+'</option>').join("")+'</select></label>'+
     '<label class="field">Team<select name="team">'+TEAMS.map(team=>'<option value="'+e(team)+'"'+(project?.team===team?" selected":"")+'>'+e(team)+'</option>').join("")+'</select></label>'+
     field("Deadline","deadline",project?.deadline ?? "",'type="date"')+
     '<label class="field">Priority<select name="priority"><option value="">Not set</option>'+PRIORITIES.map(level=>'<option value="'+level+'"'+(project?.priority===level?" selected":"")+'>'+level+'</option>').join("")+'</select></label>'+
@@ -1308,6 +1347,7 @@ function undoChange(id) {
 }
 document.addEventListener("click", event => {
   const control = event.target.closest("[data-action]");
+  document.querySelectorAll("details.menu[open]").forEach(menu => { if (!menu.contains(event.target) || control) menu.open = false; });
   if (!control) return;
   const {action, kind, row, id} = control.dataset;
   switch (action) {
@@ -1370,6 +1410,9 @@ document.addEventListener("click", event => {
     case "gantt-save-template": saveTemplateDialog(state.projects.find(item => item.id === projectId), control); break;
     case "gantt-save-template-confirm":
       if (save(data => { const project = data.projects.find(item => item.id === id); if (!project?.tasks.length) throw new Error("This project has no tasks."); const lines = templateFromProject(project); for (const key of control.dataset.all ? [...TYPES, "Outsource", "Personal"] : [templateKey(project.type, project.team)]) data.templates[key] = [...lines]; })) { modal.close(); flashSaved("Template saved"); }
+      break;
+    case "summary-xlsx": case "summary-pdf":
+      exportProjectList(summaryScope(), action === "summary-xlsx" ? "xlsx" : "pdf", summaryTeam === "Outsource", ({"":"All", Personal:"Private"})[summaryTeam] ?? summaryTeam);
       break;
     case "cal-prev": case "cal-next": {
       const base = new Date(Number(calMonth.slice(0,4)), Number(calMonth.slice(5,7)) - 1 + (action === "cal-prev" ? -1 : 1), 1, 12);
@@ -1446,6 +1489,8 @@ document.addEventListener("change", event => {
     input.dataset.touched = "1";
   } else if ((input.name==="type" || input.name==="team") && input.closest("#project-form")) {
     const area = document.querySelector("#project-tasks"), form = input.closest("form");
+    const ratingField = form.querySelector("#rating-field");
+    if (ratingField) ratingField.hidden = form.elements.type.value !== "LEED BD+C";
     if (area && !area.dataset.touched) area.value = taskLines(templateKey(form.elements.type.value, form.elements.team.value));
   } else if (input.id==="summary-team") {
     summaryTeam = input.value; summaryProject = ""; render();
@@ -1564,7 +1609,7 @@ document.addEventListener("submit", event => {
     if (!code) {notify("Enter a project code.",true); return;}
     const deadline = String(fields.get("deadline") || ""), priority = String(fields.get("priority") || "");
     if (deadline && !validDate(deadline)) { notify("Choose a valid deadline.",true); return; }
-    const details = {code, name, type:fields.get("type"), team:TEAMS.includes(fields.get("team")) ? fields.get("team") : TEAMS[0], deadline, priority:PRIORITIES.includes(priority) ? priority : "", paid:fields.get("paid") === "paid" ? "paid" : ""};
+    const details = {code, name, type:fields.get("type"), team:TEAMS.includes(fields.get("team")) ? fields.get("team") : TEAMS[0], deadline, priority:PRIORITIES.includes(priority) ? priority : "", rating:fields.get("type") === "LEED BD+C" && RATINGS.includes(fields.get("rating")) ? fields.get("rating") : "", paid:fields.get("paid") === "paid" ? "paid" : ""};
     details.paidDate = details.paid ? String(fields.get("paidDate") || today()) : "";
     const editing = form.dataset.id;
     const parsed = editing ? [] : parseTaskList(taskLines(templateKey(details.type, details.team)));

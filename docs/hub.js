@@ -75,6 +75,8 @@ const Hub = (() => {
     form.reset();
     form.type.innerHTML = ts.types().map(t => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('');
     form.team.innerHTML = ts.teams().map(t => `<option${t === team ? ' selected' : ''}>${esc(t)}</option>`).join('');
+    form.rating.innerHTML = ts.ratings().map(r => `<option>${esc(r)}</option>`).join('');
+    form.querySelector('#ratingRow').hidden = form.type.value !== 'LEED BD+C';
     form.code.placeholder = nextCode();
     dlg.showModal();
   }
@@ -83,7 +85,7 @@ const Hub = (() => {
     const name = form.name.value.trim().replace(/\s+/g, ' ');
     if (!name) return;
     if (rows.some(r => key(r.name) === key(name))) { message(`"${name}" already exists.`); return; }
-    const info = { name, code: form.code.value.trim() || nextCode(), type: form.type.value, team: form.team.value };
+    const info = { name, code: form.code.value.trim() || nextCode(), type: form.type.value, team: form.team.value, rating: form.rating.value };
     // mỗi dự án mới có sẵn cả hai công cụ
     (await tool('timesheet')).add(info);
     await (await tool('energy')).add(info);
@@ -147,6 +149,7 @@ const Hub = (() => {
     });
     $('#hubXlsx').addEventListener('click', () => exportList('xlsx').catch(fail));
     $('#hubPdf').addEventListener('click', () => exportList('pdf').catch(fail));
+    $('#hubDialog select[name=type]').addEventListener('change', event => { $('#ratingRow').hidden = event.target.value !== 'LEED BD+C'; });
     $('#hubNew').addEventListener('click', () => newProject().catch(fail));
     $('#hubDialog form').addEventListener('submit', event => {
       if (event.submitter?.value === 'ok') create(event.target).catch(fail);

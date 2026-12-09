@@ -14,15 +14,16 @@
   window.gvBridge = {
     types: () => TYPES.map(value => ({ value, label: typeLabel(value) })),
     teams: () => TEAMS,
+    ratings: () => RATINGS,
     list: () => state.projects.map(p => {
       const s = projectStats(p);
       const money = costTotals(p, s.logs);
-      return { id: p.id, name: p.name, code: p.code, type: typeLabel(p.type), team: p.team || 'GreenViet', deadline: p.deadline || '', done: s.done, count: s.count, late: s.late, hours: s.total / 100, finalHours: money.final / 100, cost: money.cost, paid: p.paid === 'paid', paidDate: p.paidDate || '' };
+      return { id: p.id, name: p.name, code: p.code, type: typeLabel(p.type) + (p.rating ? ' · ' + p.rating : ''), team: p.team || 'GreenViet', deadline: p.deadline || '', done: s.done, count: s.count, late: s.late, hours: s.total / 100, finalHours: money.final / 100, cost: money.cost, paid: p.paid === 'paid', paidDate: p.paidDate || '' };
     }),
-    add({ name, code, type, team }) {
+    add({ name, code, type, team, rating }) {
       const id = newId();
       const ok = save(data => {
-        const project = { id, code, name, type: TYPES.includes(type) ? type : 'Khác', team: team || 'GreenViet', deadline: '', priority: '', tasks: [] };
+        const project = { id, code, name, type: TYPES.includes(type) ? type : 'Khác', rating: type === 'LEED BD+C' && RATINGS.includes(rating) ? rating : '', team: team || 'GreenViet', deadline: '', priority: '', tasks: [] };
         project.tasks = templateItems(templateKey(project.type, project.team)).map(newTask);
         data.projects.push(project);
       });
@@ -49,38 +50,7 @@
     },
     open: id => openProject(id),
     // xuất danh sách dự án đang hiện ra Excel hoặc PDF (kèm tiền khi withCost)
-    exportProjects(ids, format, withCost, label) {
-      const items = ids.map(find).filter(Boolean).map(p => {
-        const s = projectStats(p), c = costTotals(p, s.logs);
-        return { p, s, final: c.final, cost: c.cost };
-      });
-      if (!items.length) return false;
-      const stamp = today(), name = 'projects-' + safeName(label || 'all') + '-' + stamp;
-      if (format === 'xlsx') {
-        const B = text => ({ v: text, s: 1 }), first = 5, last = first + items.length - 1;
-        const head = ['Code', 'Project', 'Service', 'Team', 'Tasks done', 'Hours logged', 'Final hours'].concat(withCost ? ['Cost (VND)', 'Payment', 'Paid on'] : []).map(B);
-        const rows = [[B('Projects'), label || 'All'], [B('Exported'), formatDate(stamp)], [], head,
-          ...items.map(({ p, s, final, cost }, i) => [p.code, p.name, typeLabel(p.type), p.team || 'GreenViet', s.done + ' / ' + s.count, { v: s.total / 100, s: 2 }, { v: final / 100, s: 2 }].concat(withCost ? [{ v: cost, s: 0 }, p.paid === 'paid' ? 'Paid' : 'Unpaid', p.paidDate ? formatDate(p.paidDate) : ''] : [])),
-          [B('Total'), '', '', '', '', { f: 'SUM(F' + first + ':F' + last + ')', v: sum(items.map(i => i.s.total)) / 100, s: 3 }, { f: 'SUM(G' + first + ':G' + last + ')', v: sum(items.map(i => i.final)) / 100, s: 3 }]
-            .concat(withCost ? [{ f: 'SUM(H' + first + ':H' + last + ')', v: sum(items.map(i => i.cost)), s: 3 }] : [])];
-        download(buildXlsx([{ name: 'Projects', widths: [10, 36, 16, 14, 12, 14, 14, 18, 12, 12], rows }]), name + '.xlsx');
-        notify('Excel file created.');
-        return true;
-      }
-      let box = document.getElementById('print-report');
-      if (!box) { box = document.createElement('div'); box.id = 'print-report'; document.body.append(box); }
-      box.innerHTML = '<h1>Projects' + (label ? ' · ' + e(label) : '') + '</h1><p class="muted">Exported ' + formatDate(stamp) + '</p>' +
-        '<table><thead><tr><th>Code</th><th>Project</th><th>Service</th><th>Tasks done</th><th>Hours</th><th>Final hours</th>' + (withCost ? '<th>Cost</th><th>Payment</th>' : '') + '</tr></thead><tbody>' +
-        items.map(({ p, s, final, cost }) => '<tr><td>' + e(p.code) + '</td><td>' + e(p.name) + '</td><td>' + e(typeLabel(p.type)) + '</td><td class="num">' + s.done + ' / ' + s.count + '</td><td class="num">' + hours(s.total) + '</td><td class="num">' + hours(final) + '</td>' + (withCost ? '<td class="num"><strong>' + money(cost) + '</strong></td><td>' + (p.paid === 'paid' ? 'Paid' + (p.paidDate ? ' ' + formatDate(p.paidDate) : '') : 'Unpaid') + '</td>' : '') + '</tr>').join('') +
-        '<tr class="sum"><td colspan="4">Total</td><td class="num">' + hours(sum(items.map(i => i.s.total))) + '</td><td class="num">' + hours(sum(items.map(i => i.final))) + '</td>' + (withCost ? '<td class="num">' + money(sum(items.map(i => i.cost))) + '</td><td>Unpaid ' + money(sum(items.filter(i => i.p.paid !== 'paid').map(i => i.cost))) + '</td>' : '') + '</tr></tbody></table>';
-      document.body.classList.add('printing');
-      const done = () => { document.body.classList.remove('printing'); box.innerHTML = ''; window.removeEventListener('afterprint', done); };
-      window.addEventListener('afterprint', done);
-      notify('In the print window, choose Save as PDF.');
-      window.print();
-      return true;
-    },
-    setPaid: (id, paid) => save(data => { const p = data.projects.find(x => x.id === id); p.paid = paid ? 'paid' : ''; p.paidDate = paid ? (p.paidDate || today()) : ''; }) && done(),
+    exportProjects: (ids, format, withCost, label) => exportProjectList(ids.map(find).filter(Boolean), format, withCost, label),
     // loại dự án đang xem (chung cho cả khung): lọc Summary, Gantt và danh sách dự án của Timesheet
     setTeam(name) { const value = name === 'All' ? '' : name; summaryTeam = value; projectFilter.team = value; summaryProject = ''; render(); },
     // Summary và Timesheet là hai trang của Timesheet, chọn từ danh sách bên trái của khung chung
