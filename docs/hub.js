@@ -105,9 +105,18 @@ const Hub = (() => {
     await refresh();
   }
 
+  let showFn = () => {}, current = '';
+  // dự án đang mở: menu trái hiện các công cụ của riêng dự án đó
+  const typeOf = r => `${r.ts?.type || ''} ${r.energy[0]?.type || ''}`;
+  const announce = (r, what) => {
+    current = key(r.name);
+    window.gvProject?.({ name: r.name || '(untitled)', bdc: /BD\+C/.test(typeOf(r)), om: /O\+M/.test(typeOf(r)) }, what);
+  };
+
   async function act(r, what, show) {
     message('');
     const name = r.name || '(untitled)';
+    if (['timesheet', 'energy', 'om', 'sc'].includes(what)) announce(r, what);
     if (what === 'timesheet') {
       const ts = await tool('timesheet');
       const id = r.ts?.id || ts.add({ name, code: nextCode(), type: '', team: 'GreenViet' });
@@ -128,6 +137,9 @@ const Hub = (() => {
         btn.textContent = btn.dataset.act in has && !has[btn.dataset.act] ? '+ ' + base : base;
         btn.classList.toggle('off', btn.dataset.act in has && !has[btn.dataset.act]);
       });
+      // LEED O&M chỉ cho dự án LEED O+M, Scorecard chỉ cho LEED BD+C
+      dlg.querySelector('[data-act=om]').hidden = !/O\+M/.test(typeOf(r));
+      dlg.querySelector('[data-act=sc]').hidden = !/BD\+C/.test(typeOf(r));
       dlg.dataset.row = String(rows.indexOf(r));
       dlg.showModal();
     } else if (what === 'om' || what === 'sc') {
@@ -151,6 +163,7 @@ const Hub = (() => {
       const kept = r.ts ? (await tool('timesheet')).remove(r.ts.id) : '';
       // còn giờ công thì giữ lại cả dự án, không xoá một nửa
       if (kept) { message(kept + ' Nothing was deleted.'); return; }
+      if (key(r.name) === current) { current = ''; window.gvProject?.(null); }
       for (const p of r.energy) await (await tool('energy')).remove(p.id);
       if (r.om) await (await tool('audit')).remove('report', r.om.id);
       if (r.sc) await (await tool('audit')).remove('scorecard', r.sc.id);
@@ -160,6 +173,7 @@ const Hub = (() => {
 
   function init(getTool, show, current) {
     tool = getTool;
+    showFn = show;
     team = current;
 
     const fail = err => message(err.message);
@@ -214,9 +228,11 @@ const Hub = (() => {
       if (!line) return;
       const r = rows[Number(line.dataset.i)];
       // bấm vào dòng: mở công cụ đang có dữ liệu
-      act(r, 'menu', show).catch(fail);
+      act(r, button ? 'menu' : 'timesheet', show).catch(fail);
     });
   }
 
-  return { init, exportCurrent: format => exporter(format), setTeam: next => { team = next; draw(); }, refresh: () => refresh().catch(err => message(err.message)) };
+  const openTool = what => { const r = rows.find(x => key(x.name) === current); if (r) act(r, what, showFn).catch(err => message(err.message)); };
+
+  return { init, openTool, exportCurrent: format => exporter(format), setTeam: next => { team = next; draw(); }, refresh: () => refresh().catch(err => message(err.message)) };
 })();

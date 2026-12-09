@@ -71,3 +71,7 @@ html:root[data-theme] .tabs button,html:root[data-theme] .plseg button,html:root
 html:root[data-theme] .tabs button::after,html:root[data-theme] .plseg button::after,html:root[data-theme] .seg2 button::after{content:"";position:absolute;left:10px;right:10px;bottom:2px;height:2px;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .3s ease}
 html:root[data-theme] .tabs button:hover::after,html:root[data-theme] .plseg button:hover::after,html:root[data-theme] .tabs button.on::after,html:root[data-theme] .plseg button.on::after,html:root[data-theme] .seg2 button.on::after{transform:scaleX(1)}
 html:root[data-theme] .tabs button.on,html:root[data-theme] .plseg button.on,html:root[data-theme] .seg2 button.on{background:transparent;color:var(--ink)}
+/* Scorecard thuộc dự án LEED BD+C: bỏ cột trái ASHRAE Audit Level 1 (chỉ dành cho LEED O&M) */
+html:root[data-theme] body:has(#scr:not([hidden])) #side,html:root[data-theme] body:has(#scr:not([hidden])) #sideScrim,html:root[data-theme] body:has(#scr:not([hidden])) #hamb{display:none!important}
+html:root[data-theme] body:has(#scr:not([hidden])){padding-left:0!important}
+html:root[data-theme] body:has(#scr:not([hidden])) .dock{left:0!important}

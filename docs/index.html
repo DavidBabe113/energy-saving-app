@@ -23,6 +23,13 @@
     nav button { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:10px; text-align:left; }
     nav button:hover { background:var(--field); }
     nav button[aria-selected="true"] { background:var(--ink); color:var(--invert); }
+    #projNav { display:flex; flex-direction:column; gap:2px; padding-top:10px; border-top:1px solid var(--line); }
+    #projNav[hidden] { display:none; }
+    #projNav .pn-title { padding:4px 14px 6px; font-size:12px; font-weight:800; letter-spacing:.6px; color:var(--muted); text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #projNav button { text-align:left; padding:9px 14px 9px 22px; border-radius:10px; }
+    #projNav button[hidden] { display:none; }
+    #projNav button:hover { background:var(--field); }
+    #projNav button[aria-current="true"] { background:var(--field); box-shadow:inset 3px 0 0 var(--ink); }
     #theme { margin-top:auto; align-self:flex-start; width:36px; height:36px; border:1px solid var(--ink); font-size:16px; }
     #theme:hover { background:var(--ink); color:var(--invert); }
     .main { flex:1; min-width:0; display:flex; flex-direction:column; }
@@ -118,10 +125,15 @@
     <nav role="tablist" aria-label="Apps">
       <button type="button" role="tab" data-app="projects">List Project</button>
       <button type="button" role="tab" data-app="timesheet">Timesheet</button>
-      <button type="button" role="tab" data-app="energy">Energy Saving</button>
       <button type="button" role="tab" data-app="chitieu">Expenses</button>
-      <button type="button" role="tab" data-app="audit">LEED O&amp;M</button>
     </nav>
+    <div id="projNav" hidden>
+      <div class="pn-title"></div>
+      <button type="button" data-sub="timesheet">Tasks</button>
+      <button type="button" data-sub="energy">Energy Saving</button>
+      <button type="button" data-sub="sc">Scorecard</button>
+      <button type="button" data-sub="om">LEED O&amp;M</button>
+    </div>
     <button type="button" id="theme" aria-label="Light or dark mode"></button>
   </aside>
   <div class="main">
@@ -263,6 +275,8 @@
         // keep: Projects đã tự mở đúng trang của dự án, đừng chuyển về trang đầu
         if (!keep && frameName === 'timesheet') ready.then(bridge => bridge.go(name));
       }
+      // rời khỏi dự án (sang Timesheet chung, Expenses...) thì gỡ menu của dự án
+      if (!keep && name !== 'projects') window.gvProject?.(null);
       document.querySelector('#hub').hidden = name !== 'projects';
       Object.entries(frames).forEach(([key, frame]) => {
         const hide = key !== frameName;
@@ -277,6 +291,21 @@
       if (name === 'projects') Hub.refresh();
     }
     window.gvShow = show;
+    // menu trái theo dự án đang mở (Energy cho mọi dự án, Scorecard cho LEED BD+C, LEED O&M cho LEED O+M)
+    const projNav = document.querySelector('#projNav');
+    window.gvProject = (info, sub) => {
+      projNav.hidden = !info;
+      if (!info) return;
+      projNav.querySelector('.pn-title').textContent = info.name;
+      projNav.querySelector('[data-sub=sc]').hidden = !info.bdc;
+      projNav.querySelector('[data-sub=om]').hidden = !info.om;
+      projNav.querySelectorAll('button').forEach(b => b.toggleAttribute('aria-current', b.dataset.sub === sub));
+      projNav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', String(b.dataset.sub === sub)));
+    };
+    projNav.addEventListener('click', event => {
+      const b = event.target.closest('button[data-sub]');
+      if (b) Hub.openTool(b.dataset.sub);
+    });
     // Export của danh sách dự án (Timesheet và Energy có nút Export riêng, cạnh Settings)
     const exportMenu = document.querySelector('#exportMenu');
     exportMenu.addEventListener('click', event => {
