@@ -210,6 +210,22 @@ function ganttGrid(rows) {
 
 const monthStart = (date, shift = 0) => { const day = fromIso(date); return iso(new Date(day.getFullYear(), day.getMonth() + shift, 1, 12)); };
 
+// Cell-style bars (like a spreadsheet schedule): one box per working day, or per week when zoomed out.
+function gxCells(start, end, progress, x, dayWidth, y, summary) {
+  const step = ganttZoom === "month" ? 7 : 1, spans = [];
+  let from = ganttZoom === "month" ? start : nextWorkday(start);
+  if (ganttZoom === "month") { const d = fromIso(from).getDay(); from = addDays(from, -((d + 6) % 7)); }
+  for (let date = from, guard = 0; date <= end && guard < 2000; date = addDays(date, step), guard++) {
+    if (step === 1 && isWeekend(date)) continue;
+    spans.push(date);
+  }
+  const done = Math.round(spans.length * progress / 100), h = GX_ROW - 6;
+  return spans.map((date, i) => {
+    const left = x(date), width = Math.max(2, step * dayWidth - 1);
+    return '<rect class="gx-cell ' + (summary ? "gx-cell-sum" : "gx-body") + (i < done ? " gx-cell-done" : "") + '" x="' + left + '" y="' + (y + 3) + '" width="' + width + '" height="' + h + '"/>';
+  }).join("");
+}
+
 function ganttTimeline(rows) {
   const dates = rows.flatMap(row => [row.start, row.end, row.top ? row.project.deadline : ""]).filter(Boolean).sort();
   const low = dates[0] ?? today(), high = dates[dates.length - 1] ?? today();
@@ -294,16 +310,14 @@ function ganttTimeline(rows) {
     const badge = flag ? '<g class="gx-badge' + (left2 < 0 ? " gx-badge-late" : "") + '"><circle cx="' + (noteAt - 11) + '" cy="' + mid + '" r="8"/><text x="' + (noteAt - 11) + '" y="' + (mid + 4) + '" text-anchor="middle">!</text></g>' : "";
     const label = badge + '<text class="gx-note' + (flag ? " gx-note-flag" : "") + '" x="' + noteAt + '" y="' + (mid + 4) + '">' + e(note) + '</text>';
     if (row.kind === "group") {
-      bars += '<g class="gx-grow" ' + delay + '>' + tip + '<path class="gx-summary" d="M' + left + ',' + (y + 9) + 'H' + right + 'V' + (y + 21) + 'L' + (right - 5) + ',' + (y + 16) + 'H' + (left + 5) + 'L' + left + ',' + (y + 21) + 'Z"/>' +
-        (row.progress ? '<rect class="gx-summary-done" x="' + left + '" y="' + (y + 11) + '" width="' + (width * row.progress / 100) + '" height="3"/>' : "") + '</g>' + label;
+      bars += '<g class="gx-grow" ' + delay + '>' + tip + gxCells(row.start, row.end, row.progress, x, dayWidth, y, true) + '</g>' + label;
       return;
     }
     places.set(row.task.id, {left, right, mid, row});
     const dated = row.task.start && row.task.due;
     const late = dated && row.task.due < today() && row.progress < 100;
     bars += '<g class="gx-bar gx-grow' + (late ? " gx-overdue" : soon ? " gx-soon" : "") + (taskDone(row.task) ? " gx-done" : " gx-st-" + ({"Đang thực hiện":"doing", "Chờ duyệt":"review", "Chưa bắt đầu":"new"}[row.task.status] ?? "none")) + '" ' + delay + ' data-action="gantt-edit" data-id="' + e(row.task.id) + '">' + tip +
-      (dated ? '<rect class="gx-body" x="' + left + '" y="' + (y + 8) + '" width="' + width + '" height="' + (GX_ROW - 16) + '" rx="1.5"/>' +
-        (row.progress ? '<rect class="gx-progress" x="' + left + '" y="' + (y + 12) + '" width="' + (width * row.progress / 100) + '" height="4"/>' : "")
+      (dated ? '<rect class="gx-hit" x="' + left + '" y="' + y + '" width="' + width + '" height="' + GX_ROW + '"/>' + gxCells(row.task.start, row.task.due, row.progress, x, dayWidth, y, false)
         : '<path class="gx-mile" d="M' + (left + 6) + ',' + (mid - 7) + 'l7,7l-7,7l-7,-7z"/>') + '</g>' + label;
   });
 

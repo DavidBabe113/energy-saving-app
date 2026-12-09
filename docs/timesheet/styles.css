@@ -714,3 +714,17 @@ details.menu > summary::-webkit-details-marker { display:none; }
 .menu-list { position:absolute; right:0; top:calc(100% + 6px); z-index:30; display:grid; gap:2px; min-width:130px; padding:6px; background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:0 12px 30px rgba(0,0,0,.2); }
 [data-theme="dark"] .menu-list { background:#1c1c1f; }
 .menu-list .btn { width:100%; justify-content:flex-start; text-align:left; border-color:transparent; }
+
+/* Gantt bars drawn as cells, one per day (week when zoomed out) */
+.gx-hit { fill:transparent; }
+.gx-cell { stroke:none; shape-rendering:crispEdges; }
+.gx-cell-sum { fill:#1f3864; }
+[data-theme="dark"] .gx-cell-sum { fill:#8fa3cf; }
+.gx-cell.gx-cell-done { fill-opacity:1; filter:brightness(.62); }
+.gx-bar.gx-done .gx-cell-done { filter:none; }
+.gx-bar:hover .gx-cell { filter:brightness(1.15); }
+.gx-bar.gx-overdue .gx-cell { fill:#c0392b; }
+.gx-line { stroke:#cfd6e0; }
+[data-theme="dark"] .gx-line { stroke:#3a414d; }
+.gx-bar.gx-soon .gx-cell { stroke:none; }
+.gx-bar.gx-soon .gx-cell:not(.gx-cell-done) { fill:#e9703f; }
