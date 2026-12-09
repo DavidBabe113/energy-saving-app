@@ -94,6 +94,15 @@
     dialog label { display:grid; gap:5px; font-size:14px; font-weight:600; }
     dialog label.check { display:flex; align-items:center; gap:8px; font-weight:400; }
     dialog .foot { display:flex; justify-content:flex-end; gap:10px; }
+    #toolDialog { width:340px; }
+    #toolList { display:grid; gap:4px; margin:12px 0; }
+    #toolList button { text-align:left; padding:11px 16px; border-radius:10px; font-size:15px; }
+    #toolList button:hover { background:var(--field); }
+    #toolList button.off { color:var(--muted); font-weight:600; }
+    #toolList button.danger:hover { background:#e5484d; color:#fff; }
+    #toolList hr { width:100%; border:0; border-top:1px solid var(--line); margin:4px 0; }
+    tbody tr[data-i] { cursor:pointer; }
+    tbody tr[data-i]:hover > td { background:var(--field); }
     #payList { display:grid; gap:2px; max-height:50vh; overflow:auto; }
     #payList label { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; font-weight:600; cursor:pointer; }
     #payList label:hover { background:var(--field); }
@@ -143,6 +152,19 @@
       <label>Team<select name="team"></select></label>
       <div class="foot"><button class="pill" value="cancel" formnovalidate>Cancel</button><button class="pill main" value="ok">Create</button></div>
     </form>
+  </dialog>
+  <dialog id="toolDialog">
+    <h2></h2>
+    <div id="toolList">
+      <button type="button" data-act="timesheet" data-label="Timesheet">Timesheet</button>
+      <button type="button" data-act="energy" data-label="Energy Saving">Energy Saving</button>
+      <button type="button" data-act="om" data-label="LEED O&amp;M">LEED O&amp;M</button>
+      <button type="button" data-act="sc" data-label="Scorecard">Scorecard</button>
+      <hr>
+      <button type="button" data-act="rename" data-label="Rename">Rename</button>
+      <button type="button" data-act="delete" data-label="Delete" class="danger">Delete</button>
+    </div>
+    <div class="foot"><button type="button" class="pill" onclick="this.closest('dialog').close()">Close</button></div>
   </dialog>
   <dialog id="payDialog">
     <form method="dialog">

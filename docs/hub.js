@@ -62,14 +62,10 @@ const Hub = (() => {
         + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<span class="st ${t.paid ? 'ok' : 'doing'}">${t.paid ? 'Paid' + (t.paidDate ? ' ' + dmy(t.paidDate) : '') : 'Unpaid'}</span>` : '-'}</td>` : '')
         + `<td>${e ? esc(e.revision) + (e.base ? ` · ${num(e.saving * 100)}%` : '') + (e.points && e.points !== '-' ? ` · ${esc(e.points)} pts` : '') + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
         + `<td>${[r.om ? 'Report' : '', r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : ''].filter(Boolean).join(' · ') || '-'}</td>`
-        + `<td class="acts"><button data-act="timesheet" class="${t ? 'on' : ''}">${t ? 'Timesheet' : '+ Timesheet'}</button>`
-        + `<button data-act="energy" class="${e ? 'on' : ''}">${e ? 'Energy' : '+ Energy'}</button>`
-        + `<button data-act="om" class="${r.om ? 'on' : ''}">${r.om ? 'LEED O&M' : '+ LEED O&M'}</button>`
-        + `<button data-act="sc" class="${r.sc ? 'on' : ''}">${r.sc ? 'Scorecard' : '+ Scorecard'}</button>`
-        + `<button data-act="rename" class="icon" title="Rename">✎</button><button data-act="delete" class="icon" title="Delete">✕</button></td></tr>`;
+        + `<td class="acts"><button data-act="menu" class="icon" title="Open tools" aria-label="Open tools of ${esc(r.name)}">⋯</button></td></tr>`;
     }).join('');
     $('#hubTable').innerHTML = shown.length
-      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy</th><th>O&amp;M · Scorecard</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
+      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy</th><th>O&amp;M · Scorecard</th><th></th></tr></thead><tbody>' + body + '</tbody></table>'
       : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click + to add one.'}</p>`;
   }
 
@@ -122,6 +118,18 @@ const Hub = (() => {
       const en = await tool('energy');
       show('energy', true);
       if (r.energy[0]) await en.open(r.energy[0].id); else await en.add({ name });
+    } else if (what === 'menu') {
+      // các lựa chọn của dự án: công cụ, đổi tên, xoá
+      const dlg = $('#toolDialog');
+      dlg.querySelector('h2').textContent = name;
+      const has = { timesheet: r.ts, energy: r.energy[0], om: r.om, sc: r.sc };
+      dlg.querySelectorAll('button[data-act]').forEach(btn => {
+        const base = btn.dataset.label;
+        btn.textContent = btn.dataset.act in has && !has[btn.dataset.act] ? '+ ' + base : base;
+        btn.classList.toggle('off', btn.dataset.act in has && !has[btn.dataset.act]);
+      });
+      dlg.dataset.row = String(rows.indexOf(r));
+      dlg.showModal();
     } else if (what === 'om' || what === 'sc') {
       const au = await tool('audit');
       show('audit', true);
@@ -191,6 +199,14 @@ const Hub = (() => {
     $('#hubDialog form').addEventListener('submit', event => {
       if (event.submitter?.value === 'ok') create(event.target).catch(fail);
     });
+    $('#toolDialog').addEventListener('click', event => {
+      const button = event.target.closest('button[data-act]');
+      if (!button) return;
+      const dlg = $('#toolDialog');
+      const r = rows[Number(dlg.dataset.row)];
+      dlg.close();
+      if (r) act(r, button.dataset.act, show).catch(fail);
+    });
     $('#hubTable').addEventListener('click', event => {
       if (event.target.closest('select[data-pay]')) return;
       const button = event.target.closest('button[data-act]');
@@ -198,7 +214,7 @@ const Hub = (() => {
       if (!line) return;
       const r = rows[Number(line.dataset.i)];
       // bấm vào dòng: mở công cụ đang có dữ liệu
-      act(r, button ? button.dataset.act : r.ts ? 'timesheet' : r.energy[0] ? 'energy' : r.om ? 'om' : r.sc ? 'sc' : 'energy', show).catch(fail);
+      act(r, 'menu', show).catch(fail);
     });
   }
 
