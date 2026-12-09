@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GreenViet Timesheet: log hours by project and track your work week.">
+  <title>GreenViet Timesheet</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme.css">
+  <script defer src="datepicker.js"></script>
+  <script defer src="gantt.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">G</span><div><strong>GreenViet</strong><span>Timesheet workspace</span></div></div>
+      <nav aria-label="Main navigation" id="nav"></nav>
+      <div class="sidebar-foot"><a class="nav-btn" href="../">Energy Saving</a>
+        <button type="button" class="nav-btn theme-btn" id="theme-btn" data-action="theme" aria-label="Switch to dark mode">☾</button>
+        <button type="button" class="nav-btn" id="import-btn" data-action="import-list"><span class="nav-icon" aria-hidden="true">⇪</span>Import list</button>
+        <button type="button" class="nav-btn" id="settings-btn" data-action="nav" data-page="settings"><span class="nav-icon" aria-hidden="true">⚙</span>Settings</button>
+      </div>
+    </aside>
+    <main id="main" tabindex="-1"></main>
+  </div>
+  <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <input id="restore-file" type="file" accept=".json,application/json" hidden>
+</body>
+</html>
