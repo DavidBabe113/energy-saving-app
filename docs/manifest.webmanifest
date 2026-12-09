@@ -1,6 +1,6 @@
 {
-  "name": "GreenViet Workspace",
-  "short_name": "GreenViet",
+  "name": "Project Management",
+  "short_name": "Projects",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
