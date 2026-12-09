@@ -35,7 +35,6 @@ const Hub = (() => {
 
   function draw() {
     const search = key($('#hubSearch').value);
-    $('#hubTabs').innerHTML = [...teams, 'All'].map(t => `<button type="button" role="tab" data-team="${esc(t)}" aria-selected="${t === team}">${esc(t)}<small>${t === 'All' ? rows.length : rows.filter(r => teamOf(r) === t).length}</small></button>`).join('');
     const shown = rows.filter(r => (team === 'All' || teamOf(r) === team) && key(`${r.name} ${r.ts?.code || ''} ${r.ts?.type || ''} ${r.energy[0]?.type || ''}`).includes(search));
     const total = f => shown.reduce((s, r) => s + (f(r) || 0), 0);
     const card = (label, value) => `<div class="card"><span>${label}</span><b>${value}</b></div>`;
@@ -47,7 +46,7 @@ const Hub = (() => {
     const body = shown.map(r => {
       const t = r.ts, e = r.energy[0];
       const i = rows.indexOf(r);
-      return `<tr data-i="${i}"><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.code || '-')}</td><td>${esc(t?.type || e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
+      return `<tr data-i="${i}"${statusOf(t)[1] === 'ok' ? ' class="done"' : ''}><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.code || '-')}</td><td>${esc(t?.type || e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
         + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.hours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>`
         + `<td>${e ? esc(e.revision) + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
         + `<td class="n">${e && e.base ? num(e.saving * 100) + '%' : '-'}</td><td class="n">${e ? esc(e.points) : '-'}</td>`
@@ -121,10 +120,10 @@ const Hub = (() => {
     }
   }
 
-  function init(getTool, show) {
+  function init(getTool, show, current) {
     tool = getTool;
-    getTool('timesheet').then(ts => { teams = ts.teams(); draw(); });
-    $('#hubTabs').addEventListener('click', event => { const b = event.target.closest('button[data-team]'); if (b) { team = b.dataset.team; draw(); } });
+    team = current;
+
     const fail = err => message(err.message);
     $('#hubSearch').addEventListener('input', draw);
     $('#hubNew').addEventListener('click', () => newProject().catch(fail));
@@ -141,5 +140,5 @@ const Hub = (() => {
     });
   }
 
-  return { init, refresh: () => refresh().catch(err => message(err.message)) };
+  return { init, setTeam: next => { team = next; draw(); }, refresh: () => refresh().catch(err => message(err.message)) };
 })();

@@ -681,3 +681,11 @@ input[type="date"]::-webkit-calendar-picker-indicator { pointer-events:none; }
 .click-row:hover > td { background:rgba(127,127,127,.08); }
 .click-row:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .task-detail { padding:0; }
+
+/* a finished task colours its whole row green */
+.task-table tr.row-done > td, .gx-done-row, .gx-done-row > span { background:#e3f6e7; }
+.task-table tr.row-done > td:first-child strong { color:#0a7a1c; }
+[data-theme="dark"] .task-table tr.row-done > td, [data-theme="dark"] .gx-done-row, [data-theme="dark"] .gx-done-row > span { background:#12301b; }
+[data-theme="dark"] .task-table tr.row-done > td:first-child strong { color:#6fe085; }
+.task-table tr.row-done:hover > td { background:#d3efd9; }
+[data-theme="dark"] .task-table tr.row-done:hover > td { background:#183d24; }

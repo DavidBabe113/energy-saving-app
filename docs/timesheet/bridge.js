@@ -40,6 +40,8 @@
       return '';
     },
     open: id => openProject(id),
+    // loại dự án đang xem (chung cho cả khung): lọc Summary, Gantt và danh sách dự án của Timesheet
+    setTeam(name) { const value = name === 'All' ? '' : name; summaryTeam = value; projectFilter.team = value; summaryProject = ''; render(); },
     // Summary và Timesheet là hai trang của Timesheet, chọn từ danh sách bên trái của khung chung
     go(name) { page = name; projectId = ''; render(); },
   };
@@ -52,4 +54,9 @@
     render();
     parent.gvShow?.('projects');
   }, true);
+
+  // đổi loại dự án ở Summary thì báo cho khung chung để danh sách và Gantt cùng đổi
+  document.addEventListener('change', event => {
+    if (event.target.id === 'summary-team') parent.gvTeam?.(event.target.value || 'All');
+  });
 })();

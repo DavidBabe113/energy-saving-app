@@ -45,10 +45,6 @@
     .pill.main { background:var(--ink); color:var(--invert); }
     #hubNew { flex:none; display:grid; place-items:center; width:40px; height:40px; padding:0; }
     .pill.main:hover { background:#2189ff; border-color:#2189ff; color:#fff; }
-    .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
-    .tabs button { padding:7px 16px; border:1px solid var(--line); }
-    .tabs button small { margin-left:8px; opacity:.6; font-weight:600; }
-    .tabs button[aria-selected="true"] { background:var(--ink); color:var(--invert); border-color:var(--ink); }
     .st { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12.5px; font-weight:700; background:var(--field); color:var(--muted); }
     .st.ok { background:#dff6e3; color:#0a7a1c; } .st.doing { background:#dbe9fd; color:#1760c4; } .st.bad { background:#fde0de; color:#b3261e; }
     :root[data-theme="dark"] .st.ok { background:#10361a; color:#6fe085; } :root[data-theme="dark"] .st.doing { background:#0f2848; color:#7db4ff; } :root[data-theme="dark"] .st.bad { background:#3d1614; color:#ff938a; }
@@ -65,6 +61,8 @@
     td.name { white-space:normal; min-width:200px; }
     tbody tr { cursor:pointer; }
     tbody tr:hover { background:var(--paper); }
+    tbody tr.done > td { background:#e3f6e7; }
+    :root[data-theme="dark"] tbody tr.done > td { background:#12301b; }
     td small { color:var(--muted); }
     .acts button { border:1px solid var(--line); padding:5px 13px; margin-right:6px; font-size:13px; color:var(--muted); }
     .acts button.on { border-color:var(--ink); color:var(--ink); }
@@ -98,10 +96,10 @@
     <section id="hub" hidden>
       <div class="head">
         <h1>List Project</h1>
+        <select id="hubTeam" aria-label="Project type"><option value="GreenViet">GreenViet</option><option value="Outsource">Outsource</option><option value="Personal">Private</option><option value="All">All</option></select>
         <input type="search" id="hubSearch" placeholder="Search name, code, service" aria-label="Search projects">
         <button type="button" class="pill main" id="hubNew" title="New project" aria-label="New project"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
       </div>
-      <div id="hubTabs" class="tabs" role="tablist" aria-label="Project type"></div>
       <p id="hubNote" hidden></p>
       <div id="hubTotals"></div>
       <div class="sheet" id="hubTable"></div>
@@ -129,6 +127,8 @@
     const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
     const write = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage blocked */ } };
     const frames = {};
+    let team = read('pm.team');
+    if (!['GreenViet', 'Outsource', 'Personal', 'All'].includes(team)) team = 'GreenViet';
     let theme = KEYS.map(read).find(v => v === 'light' || v === 'dark') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
     // một chế độ sáng/tối chung cho cả hai phần
@@ -156,6 +156,7 @@
           // đổi chế độ trong Settings của từng phần thì cả khung đổi theo
           new MutationObserver(() => { if (root.dataset.theme !== theme) setTheme(root.dataset.theme); })
             .observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+          frame.contentWindow.gvBridge?.setTeam?.(team);
           resolve(frame.contentWindow.gvBridge);
         });
         frame.src = name + '/';
@@ -190,7 +191,19 @@
     document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.app)));
     document.querySelector('#home').addEventListener('click', () => show('summary'));
     window.addEventListener('hashchange', () => show(location.hash.slice(1)));
-    Hub.init(tool, show);
+    // một bộ lọc loại dự án dùng chung: đổi ở danh sách hay ở Summary thì cả hai cùng đổi
+    const picker = document.querySelector('#hubTeam');
+    picker.value = team;
+    window.gvTeam = next => {
+      if (!['GreenViet', 'Outsource', 'Personal', 'All'].includes(next) || next === team && picker.value === next) return;
+      team = next;
+      picker.value = next;
+      write('pm.team', next);
+      Hub.setTeam(next);
+      loading.timesheet?.then(bridge => bridge.setTeam?.(next));
+    };
+    picker.addEventListener('change', () => window.gvTeam(picker.value));
+    Hub.init(tool, show, team);
     show(location.hash.slice(1));
   </script>
 </body>

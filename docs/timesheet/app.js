@@ -113,7 +113,7 @@ let projectFilter = {text:"", type:"", team:"GreenViet"};
 const showNotes = true;
 let drafts = {};
 let summaryProject = "";
-let summaryTeam = "";
+let summaryTeam = "GreenViet";
 let pendingImport = null;
 let calMonth = today().slice(0,8) + "01";
 let pickerTarget;
@@ -521,7 +521,7 @@ function taskTable(project, logs) {
   return '<table class="task-table"><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Status</th><th>Hours</th><th>Budget (h)</th><th>Multiplier</th><th>Final hours</th><th>Price / h</th><th>Cost</th></tr></thead><tbody>'+
     (project.tasks.length?project.tasks.map(task=>{
       const logged = loggedCents(logs, task);
-      return '<tr class="click-row" data-open-task="'+e(task.id)+'" tabindex="0" title="Open task details"><td><strong>'+e(task.name)+'</strong></td>'+
+      return '<tr class="click-row'+(task.status==="Hoàn thành"?" row-done":"")+'" data-open-task="'+e(task.id)+'" tabindex="0" title="Open task details"><td><strong>'+e(task.name)+'</strong></td>'+
       '<td>'+e(task.owner||"—")+'</td><td>'+(task.due?formatDate(task.due):"—")+'</td><td>'+statusSelect(task)+
       '</td><td class="total">'+hours(logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" value="'+taskBudget(task)+'" data-budget-task="'+e(task.id)+'" aria-label="Hour budget of '+e(task.name)+'"> '+budgetBadge(task,logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" value="'+taskMultiplier(task)+'" data-mult-task="'+e(task.id)+'" aria-label="Multiplier of '+e(task.name)+'"></td><td class="total"><strong>'+hours(finalCents(logged,task))+'</strong></td><td class="total"><input class="cell-input wide" type="number" min="0" max="1000000000" step="1000" inputmode="numeric" value="'+taskPrice(task)+'" data-price-task="'+e(task.id)+'" aria-label="Price per hour of '+e(task.name)+'"></td><td class="total"><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></td></tr>';
     }).join(""):
@@ -680,7 +680,7 @@ function summaryHtml() {
   const shown = taskHours.slice(0,15);
   const attention = [...late.sort((a,b) => a.plan.days - b.plan.days), ...soon.sort((a,b) => a.plan.days - b.plan.days)];
   return '<header class="page-head"><div><h1>Summary</h1><p class="subtitle">Hours and schedule status for '+(summaryTeam ? summaryTeam+' projects' : 'all projects')+'. Only saved hours are counted.</p></div><select id="summary-team" aria-label="Team">'+
-      [["","All"],["GreenViet","GreenViet project"],["Outsource","Outsource"],["Personal","Personal project"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select></header>'+
+      [["GreenViet","GreenViet"],["Outsource","Outsource"],["Personal","Private"],["","All"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select></header>'+
     '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2></div>'+ganttView(scope)+'</section>'+
     '<div class="metrics '+(summaryTeam==="Outsource"?"five":"four")+'">'+metric("Hours logged",hours(totalHours))+metric("Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
     metric("Late tasks",late.length)+metric("Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?metric("Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task))))))):"")+'</div>'+
