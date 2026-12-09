@@ -209,7 +209,12 @@ const XlsxWeb = (() => {
     ws.set('Q4', numberOrDash(g.pointTarget));
     ws.set('Q10', numberOrDash(g.tmax));
     const last = Math.max(TEMPLATE_LAST_ROW, FIRST_ROW + rows.length - 1);
-    if (last > TEMPLATE_LAST_ROW) extendRows(ws, last);
+    if (last > TEMPLATE_LAST_ROW) {
+      extendRows(ws, last);
+      // kéo danh sách chọn Zone xuống các dòng mới
+      [...ws.doc.getElementsByTagName('*')].filter(n => n.localName === 'sqref' && n.textContent === `C${FIRST_ROW}:C${TEMPLATE_LAST_ROW}`)
+        .forEach(n => { n.textContent = `C${FIRST_ROW}:C${last}`; });
+    }
     for (let i = 0; i <= last - FIRST_ROW; i++) fillRow(ws, FIRST_ROW + i, rows[i]);
   }
 
