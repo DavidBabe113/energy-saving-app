@@ -75,3 +75,5 @@ html:root[data-theme] .tabs button.on,html:root[data-theme] .plseg button.on,htm
 html:root[data-theme] body:has(#scr:not([hidden])) #side,html:root[data-theme] body:has(#scr:not([hidden])) #sideScrim,html:root[data-theme] body:has(#scr:not([hidden])) #hamb{display:none!important}
 html:root[data-theme] body:has(#scr:not([hidden])){padding-left:0!important}
 html:root[data-theme] body:has(#scr:not([hidden])) .dock{left:0!important}
+/* Scorecard mở đúng dự án đã chọn: không có nút quay về danh sách để sang dự án khác */
+html:root[data-theme] #scr .pghd > .btn.sm:first-child{display:none!important}

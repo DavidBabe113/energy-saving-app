@@ -19,3 +19,5 @@
 :root.embedded .gv-xlist { position:absolute; right:0; top:calc(100% + 6px); z-index:80; display:grid; gap:2px; min-width:120px; padding:6px; background:#fff; border:1px solid #d2d2d7; border-radius:12px; box-shadow:0 14px 34px rgba(0,0,0,.25); }
 :root.embedded[data-theme="dark"] .gv-xlist { background:#1c1c1f; border-color:#3a3a3f; }
 :root.embedded .gv-xlist button { width:100%; text-align:left; }
+/* Energy mở đúng dự án đã chọn: bỏ ô chọn sang dự án khác và các nút tạo/nhân bản/xoá */
+:root.embedded #projectList, :root.embedded #btnCopy { display:none !important; }

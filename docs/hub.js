@@ -138,6 +138,7 @@ const Hub = (() => {
         btn.classList.toggle('off', btn.dataset.act in has && !has[btn.dataset.act]);
       });
       // LEED O&M chỉ cho dự án LEED O+M, Scorecard chỉ cho LEED BD+C
+      dlg.querySelector('[data-act=energy]').hidden = /O\+M/.test(typeOf(r));
       dlg.querySelector('[data-act=om]').hidden = !/O\+M/.test(typeOf(r));
       dlg.querySelector('[data-act=sc]').hidden = !/BD\+C/.test(typeOf(r));
       dlg.dataset.row = String(rows.indexOf(r));

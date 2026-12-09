@@ -297,6 +297,8 @@
       projNav.hidden = !info;
       if (!info) return;
       projNav.querySelector('.pn-title').textContent = info.name;
+      // LEED O&M tạm thời không có Energy và Scorecard
+      projNav.querySelector('[data-sub=energy]').hidden = info.om;
       projNav.querySelector('[data-sub=sc]').hidden = !info.bdc;
       projNav.querySelector('[data-sub=om]').hidden = !info.om;
       projNav.querySelectorAll('button').forEach(b => b.toggleAttribute('aria-current', b.dataset.sub === sub));
