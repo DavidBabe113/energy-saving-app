@@ -111,6 +111,7 @@
       <button type="button" role="tab" data-app="projects">List Project</button>
       <button type="button" role="tab" data-app="timesheet">Timesheet</button>
       <button type="button" role="tab" data-app="energy">Energy Saving</button>
+      <button type="button" role="tab" data-app="chitieu">Expenses</button>
       <button type="button" role="tab" data-app="audit">Audit O&amp;M</button>
     </nav>
     <button type="button" id="theme" aria-label="Light or dark mode"></button>
@@ -152,9 +153,9 @@
   <script src="hub.js"></script>
   <script>
     'use strict';
-    const APPS = { projects: 'List Project', summary: 'Summary', timesheet: 'Timesheet', energy: 'Energy Saving', audit: 'Audit O&M' };
+    const APPS = { projects: 'List Project', summary: 'Summary', timesheet: 'Timesheet', energy: 'Energy Saving', chitieu: 'Expenses', audit: 'Audit O&M' };
     // Summary và Timesheet là hai trang của cùng một khung Timesheet
-    const FRAME = { summary: 'timesheet', timesheet: 'timesheet', energy: 'energy', audit: 'audit' };
+    const FRAME = { summary: 'timesheet', timesheet: 'timesheet', energy: 'energy', chitieu: 'chitieu', audit: 'audit' };
     const loading = {};
     const KEYS = ['gv-theme', 'greenviet.timesheet.theme', 'gv-energy-theme'];
     const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
