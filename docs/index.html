@@ -44,6 +44,7 @@
     .pill { border:1px solid var(--ink); padding:8px 18px; }
     .pill:hover { background:var(--ink); color:var(--invert); }
     .pill.main { background:var(--ink); color:var(--invert); }
+    #hubNew { flex:none; width:40px; height:40px; padding:0; font-size:22px; line-height:1; }
     .pill.main:hover { background:#2189ff; border-color:#2189ff; color:#fff; }
     #hubTotals { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:14px; }
     .card { background:var(--card); border-radius:12px; padding:18px 20px; transition:transform .35s, box-shadow .35s; animation:rise .7s cubic-bezier(.2,.7,.2,1) backwards; }
@@ -78,9 +79,9 @@
 </head>
 <body>
   <aside class="side">
-    <button type="button" class="brand" id="home" title="All projects"><img src="logo.svg" alt="" width="34" height="34"><span>Project<br>Management</span></button>
+    <button type="button" class="brand" id="home" title="Summary of all projects"><img src="logo.svg" alt="" width="34" height="34"><span>Project<br>Management</span></button>
     <nav role="tablist" aria-label="Apps">
-      <button type="button" role="tab" data-app="summary"><span class="ico">▦</span>Summary</button>
+      <button type="button" role="tab" data-app="projects"><span class="ico">☰</span>List Project</button>
       <button type="button" role="tab" data-app="timesheet"><span class="ico">◷</span>Timesheet</button>
       <button type="button" role="tab" data-app="energy"><span class="ico">⚡</span>Energy Saving</button>
     </nav>
@@ -90,9 +91,9 @@
   <div class="stage" id="stage">
     <section id="hub" hidden>
       <div class="head">
-        <h1>Projects</h1>
+        <h1>List Project</h1>
         <input type="search" id="hubSearch" placeholder="Search name, code, service" aria-label="Search projects">
-        <button type="button" class="pill main" id="hubNew">+ New project</button>
+        <button type="button" class="pill main" id="hubNew" title="New project" aria-label="New project">+</button>
       </div>
       <p id="hubNote" hidden></p>
       <div id="hubTotals"></div>
@@ -115,7 +116,7 @@
   <script src="hub.js"></script>
   <script>
     'use strict';
-    const APPS = { projects: 'Projects', summary: 'Summary', timesheet: 'Timesheet', energy: 'Energy Saving' };
+    const APPS = { projects: 'List Project', summary: 'Summary', timesheet: 'Timesheet', energy: 'Energy Saving' };
     // Summary và Timesheet là hai trang của cùng một khung Timesheet
     const FRAME = { summary: 'timesheet', timesheet: 'timesheet', energy: 'energy' };
     const loading = {};
@@ -182,7 +183,7 @@
     setTheme(theme);
     document.querySelector('#theme').addEventListener('click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
     document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.app)));
-    document.querySelector('#home').addEventListener('click', () => show('projects'));
+    document.querySelector('#home').addEventListener('click', () => show('summary'));
     window.addEventListener('hashchange', () => show(location.hash.slice(1)));
     Hub.init(tool, show);
     show(location.hash.slice(1));
