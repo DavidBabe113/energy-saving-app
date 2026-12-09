@@ -7,7 +7,9 @@ const Hub = (() => {
   const key = name => String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const num = (v, digits = 1) => Number(v).toLocaleString('en-US', { maximumFractionDigits: digits });
   const dmy = iso => (iso ? iso.split('-').reverse().join('/') : '-');
-  let rows = [], run = 0, tool;
+  let rows = [], run = 0, tool, team = 'GreenViet', teams = [];
+  const teamOf = r => r.ts?.team || 'GreenViet';
+  const statusOf = t => !t ? ['-', ''] : !t.count ? ['No tasks', ''] : t.done === t.count ? ['Done', 'ok'] : t.late ? ['Late', 'bad'] : t.done || t.hours ? ['In progress', 'doing'] : ['Not started', ''];
 
   async function refresh() {
     const mine = ++run;
@@ -33,7 +35,8 @@ const Hub = (() => {
 
   function draw() {
     const search = key($('#hubSearch').value);
-    const shown = rows.filter(r => key(`${r.name} ${r.ts?.code || ''} ${r.ts?.type || ''} ${r.energy[0]?.type || ''}`).includes(search));
+    $('#hubTabs').innerHTML = [...teams, 'All'].map(t => `<button type="button" role="tab" data-team="${esc(t)}" aria-selected="${t === team}">${esc(t)}<small>${t === 'All' ? rows.length : rows.filter(r => teamOf(r) === t).length}</small></button>`).join('');
+    const shown = rows.filter(r => (team === 'All' || teamOf(r) === team) && key(`${r.name} ${r.ts?.code || ''} ${r.ts?.type || ''} ${r.energy[0]?.type || ''}`).includes(search));
     const total = f => shown.reduce((s, r) => s + (f(r) || 0), 0);
     const card = (label, value) => `<div class="card"><span>${label}</span><b>${value}</b></div>`;
     $('#hubTotals').innerHTML = card('Projects', shown.length)
@@ -44,7 +47,7 @@ const Hub = (() => {
     const body = shown.map(r => {
       const t = r.ts, e = r.energy[0];
       const i = rows.indexOf(r);
-      return `<tr data-i="${i}"><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.code || '-')}</td><td>${esc(t?.type || e?.type || '-')}</td>`
+      return `<tr data-i="${i}"><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.code || '-')}</td><td>${esc(t?.type || e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
         + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.hours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>`
         + `<td>${e ? esc(e.revision) + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
         + `<td class="n">${e && e.base ? num(e.saving * 100) + '%' : '-'}</td><td class="n">${e ? esc(e.points) : '-'}</td>`
@@ -53,7 +56,7 @@ const Hub = (() => {
         + `<button data-act="rename" class="icon" title="Rename">✎</button><button data-act="delete" class="icon" title="Delete">✕</button></td></tr>`;
     }).join('');
     $('#hubTable').innerHTML = shown.length
-      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Tasks done</th><th>Hours</th><th>Deadline</th><th>Energy rev</th><th>% Saving</th><th>Points</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
+      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Hours</th><th>Deadline</th><th>Energy rev</th><th>% Saving</th><th>Points</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
       : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click + to add one.'}</p>`;
   }
 
@@ -70,7 +73,7 @@ const Hub = (() => {
     const dlg = $('#hubDialog'), form = dlg.querySelector('form');
     form.reset();
     form.type.innerHTML = ts.types().map(t => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('');
-    form.team.innerHTML = ts.teams().map(t => `<option>${esc(t)}</option>`).join('');
+    form.team.innerHTML = ts.teams().map(t => `<option${t === team ? ' selected' : ''}>${esc(t)}</option>`).join('');
     form.code.placeholder = nextCode();
     dlg.showModal();
   }
@@ -120,6 +123,8 @@ const Hub = (() => {
 
   function init(getTool, show) {
     tool = getTool;
+    getTool('timesheet').then(ts => { teams = ts.teams(); draw(); });
+    $('#hubTabs').addEventListener('click', event => { const b = event.target.closest('button[data-team]'); if (b) { team = b.dataset.team; draw(); } });
     const fail = err => message(err.message);
     $('#hubSearch').addEventListener('input', draw);
     $('#hubNew').addEventListener('click', () => newProject().catch(fail));

@@ -663,3 +663,21 @@ input[type="date"]::-webkit-calendar-picker-indicator { pointer-events:none; }
 [data-theme="dark"] .gx-late-row { background:#241416; }
 [data-theme="dark"] .gx-link.gx-soon, [data-theme="dark"] .gx-note-flag { color:#ff938a; fill:#ff938a; }
 [data-theme="dark"] .gx-bar.gx-soon .gx-body { stroke:#ff6b6b; }
+
+/* status colours on the chart: done green, doing blue, review amber, not started grey */
+.gx-mark-done { background:#0aac23; }
+.gx-link.gx-finished { color:#0a8a1c; }
+.gx-bar.gx-done .gx-body { fill:#0aac23; }
+.gx-bar.gx-done .gx-progress { display:none; }
+.gx-bar.gx-st-review .gx-body { fill:#e9a100; }
+.gx-bar.gx-st-new .gx-body { fill:#9db7d8; }
+[data-theme="dark"] .gx-bar.gx-done .gx-body { fill:#30c24a; }
+[data-theme="dark"] .gx-link.gx-finished { color:#6fe085; }
+[data-theme="dark"] .gx-bar.gx-st-review .gx-body { fill:#f5b72e; }
+[data-theme="dark"] .gx-bar.gx-st-new .gx-body { fill:#6f86a8; }
+
+/* task rows open their details on click */
+.click-row { cursor:pointer; }
+.click-row:hover > td { background:rgba(127,127,127,.08); }
+.click-row:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.task-detail { padding:0; }

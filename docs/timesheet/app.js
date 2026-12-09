@@ -488,18 +488,17 @@ function projectHtml() {
   const project = state.projects.find(item => item.id === projectId);
   if (!project) { page="projects"; return projectsHtml(); }
   const stats = projectStats(project);
-  const selected = project.tasks.find(task => task.id === taskDetail);
   const cost = sum(project.tasks.map(task => costOf(finalCents(loggedCents(stats.logs,task),task),task)));
   return '<header class="page-head"><div><div class="actions">'+button("Projects","project-list","text")+badge(project.code)+badge(typeLabel(project.type),"blue")+(project.team?badge(project.team,teamTone(project.team)):"")+priorityBadge(project.priority)+deadlineBadge(project)+'</div><h1>'+e(project.name)+'</h1></div>'+
     button("Edit project","edit-project")+button("Export Excel","export-xlsx","",'data-scope="project"')+button("Export PDF","export-pdf","",'data-scope="project"')+button("Add template tasks","apply-template")+button("+ Task","new-task","primary")+'</header><div class="metrics '+(cost||project.team==="Outsource"?"five":"four")+'">'+metric("Done",stats.done+" / "+stats.count)+
-    metric("Overdue",stats.late)+metric("Hours logged",hours(stats.total))+metric("Final hours",hours(sum(project.tasks.map(task=>finalCents(loggedCents(stats.logs,task),task)))))+(cost||project.team==="Outsource"?metric("Cost",money(cost)):"")+'</div><div class="overview-grid '+(selected&&projectTab==="tasks"?"":"solo")+'">'+
+    metric("Overdue",stats.late)+metric("Hours logged",hours(stats.total))+metric("Final hours",hours(sum(project.tasks.map(task=>finalCents(loggedCents(stats.logs,task),task)))))+(cost||project.team==="Outsource"?metric("Cost",money(cost)):"")+'</div><div class="overview-grid '+"solo"+'">'+
     '<section class="panel"><div class="tabbar" aria-label="Project content">'+
     button("Tasks","project-tab",projectTab==="tasks"?"soft":"",'data-tab="tasks" aria-pressed="'+(projectTab==="tasks")+'"')+
     button("Gantt chart","project-tab",projectTab==="gantt"?"soft":"",'data-tab="gantt" aria-pressed="'+(projectTab==="gantt")+'"')+
     button("Hours log","project-tab",projectTab==="log"?"soft":"",'data-tab="log" aria-pressed="'+(projectTab==="log")+'"')+'</div>'+
     (projectTab==="gantt" ? '<div class="gx-wrap">'+ganttView([project], button("Plan from template","gantt-plan","primary")+button("Save as template","gantt-save-template"))+'</div>' :
     '<div class="table-scroll">'+(projectTab==="tasks"?taskTable(project,stats.logs):logTable(stats.logs))+'</div>')+'</section>'+
-    (selected&&projectTab==="tasks"?taskAside(selected,stats.logs):"")+'</div>';
+    '</div>';
 }
 const taskMultiplier = task => task.multiplier ?? 1;
 const taskBudget = task => task.budget ?? DEFAULT_BUDGET;
@@ -522,7 +521,7 @@ function taskTable(project, logs) {
   return '<table class="task-table"><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Status</th><th>Hours</th><th>Budget (h)</th><th>Multiplier</th><th>Final hours</th><th>Price / h</th><th>Cost</th></tr></thead><tbody>'+
     (project.tasks.length?project.tasks.map(task=>{
       const logged = loggedCents(logs, task);
-      return '<tr><td>'+button(task.name,"task-detail","row-link",'data-id="'+e(task.id)+'"')+'</td>'+
+      return '<tr class="click-row" data-open-task="'+e(task.id)+'" tabindex="0" title="Open task details"><td><strong>'+e(task.name)+'</strong></td>'+
       '<td>'+e(task.owner||"—")+'</td><td>'+(task.due?formatDate(task.due):"—")+'</td><td>'+statusSelect(task)+
       '</td><td class="total">'+hours(logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" value="'+taskBudget(task)+'" data-budget-task="'+e(task.id)+'" aria-label="Hour budget of '+e(task.name)+'"> '+budgetBadge(task,logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" value="'+taskMultiplier(task)+'" data-mult-task="'+e(task.id)+'" aria-label="Multiplier of '+e(task.name)+'"></td><td class="total"><strong>'+hours(finalCents(logged,task))+'</strong></td><td class="total"><input class="cell-input wide" type="number" min="0" max="1000000000" step="1000" inputmode="numeric" value="'+taskPrice(task)+'" data-price-task="'+e(task.id)+'" aria-label="Price per hour of '+e(task.name)+'"></td><td class="total"><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></td></tr>';
     }).join(""):
@@ -536,18 +535,39 @@ function logTable(logs) {
     (entry.kind==="ot"?"OT":"Regular")+'</td><td class="total">'+hours(entry.value)+'</td><td class="note-cell">'+e(entry.note||"—")+'</td></tr>').join(""):
     '<tr><td colspan="5" class="empty">No hours logged for this project yet.</td></tr>')+'</tbody></table>';
 }
-function taskAside(task, logs) {
+function taskBody(task, logs) {
   const logged = loggedCents(logs, task);
-  return '<aside class="panel detail"><div class="section-head">'+badge(statusLabel(task.status),statusTone(task.status))+
-    button("×","close-task","icon",'aria-label="Close task"')+'</div><h2>'+e(task.name)+'</h2>'+
+  return '<div class="detail task-detail">'+badge(statusLabel(task.status),statusTone(task.status))+
     '<dl><dt>Owner</dt><dd>'+e(task.owner||"—")+'</dd><dt>Due</dt><dd>'+(task.due?formatDate(task.due):"—")+
     '</dd><dt>Hours logged</dt><dd>'+hours(logged)+'</dd><dt>Used / budget</dt><dd>'+(budgetBadge(task,logged)||"No budget")+'</dd><dt>Multiplier</dt><dd>'+mult(taskMultiplier(task))+'</dd><dt>Final hours</dt><dd><strong>'+hours(finalCents(logged,task))+'</strong></dd><dt>Price / h</dt><dd>'+(taskPrice(task)?money(taskPrice(task)):"—")+'</dd><dt>Cost</dt><dd><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></dd></dl>'+
     button("Log hours","log-task","primary",'data-id="'+e(task.id)+'"')+
     button(state.favorites.includes(task.id)?"Unpin":"Pin task","favorite","",'data-id="'+e(task.id)+'"')+
     button("Edit task","edit-task","",'data-id="'+e(task.id)+'"')+
     button("Export Excel","export-xlsx","",'data-scope="task" data-id="'+e(task.id)+'"')+
-    button("Export PDF","export-pdf","",'data-scope="task" data-id="'+e(task.id)+'"')+'</aside>';
+    button("Export PDF","export-pdf","",'data-scope="task" data-id="'+e(task.id)+'"')+'</div>';
 }
+// Click anywhere on a task row to see its details in a window (the controls inside the row keep working).
+function taskDialog(id, opener) {
+  const project = state.projects.find(item => item.id === projectId), task = project?.tasks.find(item => item.id === id);
+  if (!task) return;
+  openDialog(task.name, taskBody(task, projectStats(project).logs), opener);
+  modal.dataset.kind = "task";
+}
+const openTaskRow = event => {
+  const row = event.target.closest("tr[data-open-task]");
+  if (!row || event.target.closest("select,input,button,a,label")) return;
+  if (event.type === "keydown" && !["Enter"," "].includes(event.key)) return;
+  event.preventDefault();
+  taskDialog(row.dataset.openTask, row);
+};
+document.addEventListener("click", openTaskRow);
+document.addEventListener("keydown", openTaskRow);
+// A button inside the task window closes it first, so the next window can open
+modal.addEventListener("click", event => {
+  const control = event.target.closest("[data-action]");
+  if (modal.dataset.kind === "task" && control && control.dataset.action !== "cancel") modal.close();
+}, true);
+modal.addEventListener("close", () => { delete modal.dataset.kind; });
 
 // ---------- Summary ----------
 const SOON_DAYS = 7;
@@ -1339,6 +1359,7 @@ document.addEventListener("click", event => {
     case "gantt-detail": ganttDetail = !ganttDetail; redraw(); break;
     case "gantt-toggle": { const key = control.dataset.key; if (!ganttClosed.delete(key)) ganttClosed.add(key); redraw(); break; }
     case "gantt-expand": ganttClosed.clear(); redraw(); break;
+    case "gantt-done": ganttShowDone = !ganttShowDone; redraw(); break;
     case "gantt-full": setGanttFull(!ganttFull); break;
     case "gantt-edit": { const record = findTask(id); if (record) { projectId = record.project.id; editTaskForm(record.task, control); } break; }
     case "gantt-plan": planDialogFromTemplate(state.projects.find(item => item.id === projectId), control); break;
@@ -1416,7 +1437,7 @@ document.addEventListener("change", event => {
     if (save(data => { const task = data.projects.flatMap(project => project.tasks).find(item => item.id === id); if (!task) throw new Error("Task not found."); task.budget = value; })) render();
   } else if (input.dataset.statusTask) {
     const id = input.dataset.statusTask;
-    if (save(data => { const task = data.projects.flatMap(project => project.tasks).find(item => item.id === id); if (!task) throw new Error("Task not found."); task.status = input.value; })) { render(); notify("Status updated."); }
+    if (save(data => { const task = data.projects.flatMap(project => project.tasks).find(item => item.id === id); if (!task) throw new Error("Task not found."); const before = {status:task.status}; task.status = input.value; syncTask(task, before); })) { render(); notify("Status updated."); }
   } else if (input.id==="project-tasks") {
     input.dataset.touched = "1";
   } else if ((input.name==="type" || input.name==="team") && input.closest("#project-form")) {
@@ -1571,6 +1592,7 @@ document.addEventListener("submit", event => {
     const project = data.projects.find(item=>item.id===projectId);
     if (!project) throw new Error("No projects found.");
     const index=project.tasks.findIndex(item=>item.id===id);
+    syncTask(task, index<0 ? {} : project.tasks[index]);
     if (index<0) project.tasks.push(task); else project.tasks[index]=task;
     const need = earliestStart(project, task);
     if (need && task.start && task.due && task.start < need && task.status !== "Hoàn thành") placeTask(task, need, taskDays(task));
