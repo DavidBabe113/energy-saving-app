@@ -54,7 +54,7 @@ const Hub = (() => {
     }).join('');
     $('#hubTable').innerHTML = shown.length
       ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Tasks done</th><th>Hours</th><th>Deadline</th><th>Energy rev</th><th>% Saving</th><th>Points</th><th>Tools</th></tr></thead><tbody>' + body + '</tbody></table>'
-      : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click “+ New project” to start.'}</p>`;
+      : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click + to add one.'}</p>`;
   }
 
   const message = text => { $('#hubNote').textContent = text; $('#hubNote').hidden = !text; };
@@ -80,8 +80,9 @@ const Hub = (() => {
     if (!name) return;
     if (rows.some(r => key(r.name) === key(name))) { message(`"${name}" already exists.`); return; }
     const info = { name, code: form.code.value.trim() || nextCode(), type: form.type.value, team: form.team.value };
-    if (form.useTimesheet.checked || !form.useEnergy.checked) (await tool('timesheet')).add(info);
-    if (form.useEnergy.checked) await (await tool('energy')).add(info);
+    // mỗi dự án mới có sẵn cả hai công cụ
+    (await tool('timesheet')).add(info);
+    await (await tool('energy')).add(info);
     message('');
     await refresh();
   }

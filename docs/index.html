@@ -44,7 +44,7 @@
     .pill { border:1px solid var(--ink); padding:8px 18px; }
     .pill:hover { background:var(--ink); color:var(--invert); }
     .pill.main { background:var(--ink); color:var(--invert); }
-    #hubNew { flex:none; width:40px; height:40px; padding:0; font-size:22px; line-height:1; }
+    #hubNew { flex:none; display:grid; place-items:center; width:40px; height:40px; padding:0; }
     .pill.main:hover { background:#2189ff; border-color:#2189ff; color:#fff; }
     #hubTotals { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:14px; }
     .card { background:var(--card); border-radius:12px; padding:18px 20px; transition:transform .35s, box-shadow .35s; animation:rise .7s cubic-bezier(.2,.7,.2,1) backwards; }
@@ -93,7 +93,7 @@
       <div class="head">
         <h1>List Project</h1>
         <input type="search" id="hubSearch" placeholder="Search name, code, service" aria-label="Search projects">
-        <button type="button" class="pill main" id="hubNew" title="New project" aria-label="New project">+</button>
+        <button type="button" class="pill main" id="hubNew" title="New project" aria-label="New project"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
       </div>
       <p id="hubNote" hidden></p>
       <div id="hubTotals"></div>
@@ -108,8 +108,6 @@
       <label>Project code<input name="code" maxlength="30"></label>
       <label>Service<select name="type"></select></label>
       <label>Team<select name="team"></select></label>
-      <label class="check"><input type="checkbox" name="useTimesheet" checked> Track hours in Timesheet</label>
-      <label class="check"><input type="checkbox" name="useEnergy" checked> Calculate in Energy Saving</label>
       <div class="foot"><button class="pill" value="cancel" formnovalidate>Cancel</button><button class="pill main" value="ok">Create</button></div>
     </form>
   </dialog>
