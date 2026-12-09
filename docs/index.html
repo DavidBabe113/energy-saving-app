@@ -104,6 +104,7 @@
       <button type="button" role="tab" data-app="projects">List Project</button>
       <button type="button" role="tab" data-app="timesheet">Timesheet</button>
       <button type="button" role="tab" data-app="energy">Energy Saving</button>
+      <button type="button" role="tab" data-app="chitieu">Expenses</button>
     </nav>
     <button type="button" id="theme" aria-label="Light or dark mode"></button>
   </aside>
@@ -138,9 +139,9 @@
   <script src="hub.js"></script>
   <script>
     'use strict';
-    const APPS = { projects: 'List Project', summary: 'Summary', timesheet: 'Timesheet', energy: 'Energy Saving' };
+    const APPS = { projects: 'List Project', summary: 'Summary', timesheet: 'Timesheet', energy: 'Energy Saving', chitieu: 'Expenses' };
     // Summary và Timesheet là hai trang của cùng một khung Timesheet
-    const FRAME = { summary: 'timesheet', timesheet: 'timesheet', energy: 'energy' };
+    const FRAME = { summary: 'timesheet', timesheet: 'timesheet', energy: 'energy', chitieu: 'chitieu' };
     const loading = {};
     const KEYS = ['gv-theme', 'greenviet.timesheet.theme', 'gv-energy-theme'];
     const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -173,7 +174,7 @@
           const root = frame.contentDocument.documentElement;
           root.dataset.theme = theme;
           // đổi chế độ trong Settings của từng phần thì cả khung đổi theo
-          new MutationObserver(() => { if (root.dataset.theme !== theme) setTheme(root.dataset.theme); })
+          new MutationObserver(() => { if (!root.dataset.theme) root.dataset.theme = theme; else if (root.dataset.theme !== theme) setTheme(root.dataset.theme); })
             .observe(root, { attributes: true, attributeFilter: ['data-theme'] });
           frame.contentWindow.gvBridge?.setTeam?.(team);
           resolve(frame.contentWindow.gvBridge);
