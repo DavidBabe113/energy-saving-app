@@ -76,4 +76,20 @@
   document.addEventListener('change', event => {
     if (event.target.id === 'summary-team') parent.gvTeam?.(event.target.value || 'All');
   });
+
+  // nút Export cùng hàng với Import list và Settings: xuất đúng trang đang mở
+  const foot = document.querySelector('.sidebar-foot'), anchor = document.querySelector('#import-btn');
+  if (foot && anchor) {
+    const menu = document.createElement('details');
+    menu.className = 'gv-xmenu';
+    menu.innerHTML = '<summary class="nav-btn">Export ▾</summary><div class="gv-xlist"><button type="button" class="nav-btn" data-fmt="xlsx">Excel</button><button type="button" class="nav-btn" data-fmt="pdf">PDF</button></div>';
+    anchor.after(menu);
+    menu.addEventListener('click', event => {
+      const choice = event.target.closest('button[data-fmt]');
+      if (!choice) return;
+      menu.open = false;
+      window.gvBridge.exportPage(choice.dataset.fmt);
+    });
+    document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
+  }
 })();

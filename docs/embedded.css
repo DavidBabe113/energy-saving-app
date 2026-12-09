@@ -6,8 +6,16 @@
   :root.embedded .history { top:60px; }
   :root.embedded details.menu, :root.embedded #nav, :root.embedded #team-filter { display:none; }
   /* Energy Saving: tạo / xoá / danh sách dự án nằm ở tab Projects chung */
-  :root.embedded body > header .tab[data-tab="projects"], :root.embedded #btnExport, :root.embedded #btnNew, :root.embedded #btnDelete { display:none; }
+  :root.embedded body > header .tab[data-tab="projects"], :root.embedded #btnNew, :root.embedded #btnDelete { display:none; }
   :root.embedded body > header h1 { display:none; }
   :root.embedded body > header { padding-block:6px; }
 }
 @media screen and (max-width:900px) { :root.embedded .sidebar { height:auto; } }
+
+/* Timesheet: nút Export nằm cùng hàng với Import list và Settings */
+:root.embedded .gv-xmenu { position:relative; }
+:root.embedded .gv-xmenu > summary { list-style:none; cursor:pointer; user-select:none; }
+:root.embedded .gv-xmenu > summary::-webkit-details-marker { display:none; }
+:root.embedded .gv-xlist { position:absolute; right:0; top:calc(100% + 6px); z-index:80; display:grid; gap:2px; min-width:120px; padding:6px; background:#fff; border:1px solid #d2d2d7; border-radius:12px; box-shadow:0 14px 34px rgba(0,0,0,.25); }
+:root.embedded[data-theme="dark"] .gv-xlist { background:#1c1c1f; border-color:#3a3a3f; }
+:root.embedded .gv-xlist button { width:100%; text-align:left; }
