@@ -79,3 +79,6 @@ html:root[data-theme] body:has(#scr:not([hidden])) .dock{left:0!important}
 html:root[data-theme] #scr .pghd > .btn.sm:first-child{display:none!important}
 /* tên dự án trên Scorecard chỉ để xem (đổi tên ở List Project) */
 html:root[data-theme] #scr input.scname{pointer-events:none;background:transparent;border-color:transparent;font:900 clamp(26px,3vw,36px)/1.1 var(--font-display);letter-spacing:-.5px;padding-left:0}
+/* Scorecard: tiêu đề nằm ở thanh chung, bỏ thanh SCORECARD và ô tên bị lặp */
+html:root[data-theme] body:has(#scr:not([hidden])) header.bar,html:root[data-theme] #scr input.scname{display:none!important}
+html:root[data-theme] #scr .pghd{justify-content:flex-end}

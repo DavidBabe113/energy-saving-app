@@ -23,6 +23,10 @@
     nav button { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:10px; text-align:left; }
     nav button:hover { background:var(--field); }
     nav button[aria-selected="true"] { background:var(--ink); color:var(--invert); }
+    #projBar { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; padding:14px 24px 12px; border-bottom:1px solid var(--line); background:var(--bg); }
+    #projBar[hidden] { display:none; }
+    #projBar h1 { margin:0; font-size:clamp(22px,2.6vw,30px); letter-spacing:-.5px; }
+    #projBar .pb-tool { font-size:12px; font-weight:800; letter-spacing:1px; text-transform:uppercase; color:var(--muted); padding:3px 10px; border-radius:999px; background:var(--field); }
     #projNav { display:flex; flex-direction:column; gap:2px; padding-top:10px; border-top:1px solid var(--line); }
     #projNav[hidden] { display:none; }
     #projNav .pn-title { padding:4px 14px 6px; font-size:12px; font-weight:800; letter-spacing:.6px; color:var(--muted); text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -137,6 +141,7 @@
     <button type="button" id="theme" aria-label="Light or dark mode"></button>
   </aside>
   <div class="main">
+  <div id="projBar" hidden><h1></h1><span class="pb-tool"></span></div>
   <div class="stage" id="stage">
     <section id="hub" hidden>
       <div class="head">
@@ -295,7 +300,11 @@
     const projNav = document.querySelector('#projNav');
     window.gvProject = (info, sub) => {
       projNav.hidden = !info;
+      const bar = document.querySelector('#projBar');
+      bar.hidden = !info;
       if (!info) return;
+      bar.querySelector('h1').textContent = info.name;
+      bar.querySelector('.pb-tool').textContent = { timesheet: 'Tasks', energy: 'Energy Saving', sc: 'Scorecard', om: 'LEED O&M' }[sub] || '';
       projNav.querySelector('.pn-title').textContent = info.name;
       // LEED O&M tạm thời không có Energy và Scorecard
       projNav.querySelector('[data-sub=energy]').hidden = info.om;

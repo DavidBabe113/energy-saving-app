@@ -25,6 +25,12 @@
     G.setScEditor(function (box) {
       edit.apply(this, arguments);
       box.querySelectorAll('input.scname').forEach(input => { input.readOnly = true; input.tabIndex = -1; input.style.pointerEvents = 'none'; });
+      // Save giống Energy: một lần bấm là lưu luôn phiên bản mới (v1, v2...) kèm ngày giờ, không hỏi ghi chú
+      const save = [...box.querySelectorAll('button')].find(button => button.textContent.trim() === 'Save');
+      if (save) save.addEventListener('click', () => setTimeout(() => {
+        const modal = document.querySelector('#mScSave');
+        if (modal && !modal.hidden) document.querySelector('#scSvGo').click();
+      }, 0));
     });
   }).catch(() => {});
   ready.then(() => {

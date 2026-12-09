@@ -21,3 +21,5 @@
 :root.embedded .gv-xlist button { width:100%; text-align:left; }
 /* Energy mở đúng dự án đã chọn: bỏ ô chọn sang dự án khác và các nút tạo/nhân bản/xoá */
 :root.embedded #projectList, :root.embedded #btnCopy { display:none !important; }
+/* tên dự án và tên công cụ hiện ở thanh tiêu đề chung của khung ngoài */
+:root.embedded #projectBarName, :root.embedded .project-head h1 { display:none !important; }
