@@ -10,13 +10,15 @@
   <script defer src="datepicker.js"></script>
   <script defer src="gantt.js"></script>
   <script defer src="app.js"></script>
+<script>if (window.top === window) location.replace('../#timesheet'); else document.documentElement.classList.add('embedded');</script>
+<link rel="stylesheet" href="../embedded.css">
 </head>
 <body>
   <div class="layout">
     <aside class="sidebar">
       <div class="brand"><span class="brand-icon" aria-hidden="true">G</span><div><strong>GreenViet</strong><span>Timesheet workspace</span></div></div>
       <nav aria-label="Main navigation" id="nav"></nav>
-      <div class="sidebar-foot"><a class="nav-btn" href="../">Energy Saving</a>
+      <div class="sidebar-foot">
         <button type="button" class="nav-btn theme-btn" id="theme-btn" data-action="theme" aria-label="Switch to dark mode">☾</button>
         <button type="button" class="nav-btn" id="import-btn" data-action="import-list"><span class="nav-icon" aria-hidden="true">⇪</span>Import list</button>
         <button type="button" class="nav-btn" id="settings-btn" data-action="nav" data-page="settings"><span class="nav-icon" aria-hidden="true">⚙</span>Settings</button>

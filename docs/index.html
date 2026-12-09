@@ -1,169 +1,99 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Energy Saving Calculation - GreenViet</title>
-<link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="theme.css">
-<script src="i18n.js"></script>
-<script src="xlsx.js"></script>
-<script src="web.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GreenViet Workspace</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23000'/%3E%3Ctext x='32' y='45' font-size='38' font-family='Segoe UI,Arial' font-weight='800' text-anchor='middle' fill='%23fff'%3EG%3C/text%3E%3C/svg%3E">
+  <style>
+    :root { --bg:#fff; --ink:#000; --invert:#fff; --line:#e4e4e7; --field:#ececef; }
+    :root[data-theme="dark"] { --bg:#000; --ink:#fff; --invert:#000; --line:#2c2c30; --field:#27272b; color-scheme:dark; }
+    * { box-sizing:border-box; }
+    html, body { height:100%; margin:0; }
+    body { display:flex; flex-direction:column; background:var(--bg); color:var(--ink); font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
+    .top { display:flex; align-items:center; gap:22px; flex-wrap:wrap; min-height:56px; padding:8px 24px; border-bottom:1px solid var(--line); }
+    .brand { display:flex; align-items:center; gap:10px; font-size:17px; font-weight:900; letter-spacing:1.2px; }
+    .brand i { display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--ink); color:var(--invert); font-style:normal; font-size:16px; letter-spacing:0; }
+    nav { display:flex; gap:4px; padding:4px; border-radius:999px; background:var(--field); }
+    button { font:inherit; font-weight:700; font-size:14px; color:var(--ink); background:transparent; border:0; border-radius:999px; cursor:pointer; transition:background .25s, color .25s; }
+    nav button { padding:7px 20px; }
+    nav button[aria-selected="true"] { background:var(--ink); color:var(--invert); }
+    #theme { margin-left:auto; width:36px; height:36px; border:1px solid var(--ink); font-size:16px; }
+    #theme:hover { background:var(--ink); color:var(--invert); }
+    .stage { flex:1; min-height:0; position:relative; }
+    iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--bg); }
+    iframe[hidden] { display:none; }
+    iframe.enter { animation:rise .6s cubic-bezier(.2,.7,.2,1) backwards; }
+    @keyframes rise { from { opacity:0; translate:0 24px; } }
+    @media (prefers-reduced-motion:reduce) { iframe.enter { animation:none; } }
+    @media print { .top { display:none; } }
+  </style>
 </head>
 <body>
-<header>
-  <h1>LEED - ENERGY SAVING CALCULATION</h1>
-  <nav>
-    <button class="tab active" data-tab="projects">Projects</button>
-  </nav>
-  <div class="project">
-    <select id="projectList" title="Select project"></select>
-    <button id="btnNew">+ New project</button>
-    <button id="btnCopy">Duplicate</button>
-    <button id="btnDelete">Delete</button>
-    <span id="saved"></span>
-  </div>
-  <div class="actions">
-    <button id="btnOpen" title="Import a project from a .json file">Import</button>
-    <button id="btnSave" title="Download the project as a .json file">Backup</button>
-    <button id="btnRecordSave" class="primary save" title="Save and record in the History log (Ctrl+S)">Save</button>
-    <button class="primary" id="btnExport">Export</button>
-    <button id="btnSettings">Settings</button>
-    <button id="btnQuit" title="Close the app">✕</button>
-    <input type="file" id="fileOpen" accept=".json" hidden>
-  </div>
-  <div id="projectBar" hidden>
-    <b id="projectBarName"></b>
-    <nav>
-      <button class="tab" data-view="energy">Energy Calculation</button>
-      <button class="tab" data-view="solar">LEED - Solar</button>
-      <button class="tab" data-view="log">History log</button>
+  <header class="top">
+    <div class="brand"><i>G</i>GREENVIET</div>
+    <nav role="tablist" aria-label="Apps">
+      <button type="button" role="tab" data-app="timesheet">Timesheet</button>
+      <button type="button" role="tab" data-app="energy">Energy Saving</button>
     </nav>
-    <button id="btnRevision">Update revision</button>
-  </div>
-</header>
-<div id="viewMenu" hidden>
-  <small id="viewMenuName"></small>
-  <button data-view="energy">Energy Calculation</button>
-  <button data-view="solar">LEED - Solar</button>
-  <button data-view="log">History log</button>
-</div>
-<div id="status" hidden></div>
+    <button type="button" id="theme" aria-label="Light or dark mode"></button>
+  </header>
+  <div class="stage" id="stage"></div>
+  <script>
+    'use strict';
+    const APPS = { timesheet: 'Timesheet', energy: 'Energy Saving' };
+    const KEYS = ['gv-theme', 'greenviet.timesheet.theme', 'gv-energy-theme'];
+    const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
+    const write = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage blocked */ } };
+    const frames = {};
+    let theme = KEYS.map(read).find(v => v === 'light' || v === 'dark') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
-<main id="tab-energy" class="split" hidden>
-  <div class="pane left">
-    <div class="cards">
-      <section class="card"><h2>GENERAL INFORMATION</h2><div id="general" class="form"></div></section>
-      <section class="card"><h2>RESULTS</h2><div id="results" class="form"></div></section>
-      <section class="card"><h2>TARGET</h2><div id="target" class="form"></div></section>
-    </div>
-    <section class="card detail">
-      <h2>DETAIL</h2>
-      <div class="hint">Grey cells = input. Faded text = auto value, type to override. You can paste a block of cells from Excel.</div>
-      <div class="scroll"><table id="detail"></table></div>
-    </section>
-    <section class="card compare">
-      <h3>Baseline vs Proposed by end use (kWh/year)</h3>
-      <div class="tablebox"><div id="compareTable"></div></div>
-    </section>
-    <datalist id="zones"></datalist>
-  </div>
-  <aside class="pane right">
-    <div id="scoreEnergy" class="scores"></div>
-    <section class="card"><div id="kpi" class="kpi"></div></section>
-    <section class="card"><h3>Baseline vs Proposed by end use</h3><div id="chartCompare" class="chart"></div></section>
-    <section class="card"><h3>Energy vs Baseline: no solar / with solar</h3><div id="chartSaving" class="chart"></div></section>
-    <section class="card"><h3>% Saving by end use: Proposed vs Baseline</h3><div id="chartUseSaving" class="chart"></div></section>
-    <section class="card"><h3>Proposed: end use / Total</h3><div id="chartShare" class="chart"></div></section>
-  </aside>
-</main>
+    // một chế độ sáng/tối chung cho cả hai phần
+    function setTheme(next) {
+      theme = next;
+      document.documentElement.dataset.theme = next;
+      document.querySelector('#theme').textContent = next === 'dark' ? '☀' : '☾';
+      KEYS.forEach(key => write(key, next));
+      Object.values(frames).forEach(frame => {
+        const root = frame.contentDocument?.documentElement;
+        if (root && root.dataset.theme && root.dataset.theme !== next) root.dataset.theme = next;
+      });
+    }
 
-<main id="tab-solar" class="split" hidden>
-  <div class="pane left">
-    <section class="card solar">
-      <h2 class="pv">PV Solar Estimate</h2>
-      <div id="solarHead" class="form two"></div>
-      <h3>INPUT</h3>
-      <div id="solarInput" class="form"></div>
-      <button id="btnPull">Sync again from Energy Calculation</button>
-      <h3>Results</h3>
-      <div id="solarResults" class="form"></div>
-    </section>
-  </div>
-  <aside class="pane right">
-    <div id="scoreSolar" class="scores"></div>
-    <section class="card"><h3>Energy use without / with PV Solar (kWh/year)</h3><div id="solarChart" class="chart tall"></div></section>
-    <section class="card compare">
-      <h3>Without / with PV Solar</h3>
-      <div class="tablebox"><div id="solarTable"></div></div>
-    </section>
-  </aside>
-</main>
+    // mỗi phần được nạp lần đầu khi mở, sau đó giữ nguyên để không mất dữ liệu đang gõ
+    function show(name) {
+      if (!APPS[name]) name = APPS[read('gv-app')] ? read('gv-app') : 'timesheet';
+      if (!frames[name]) {
+        const frame = document.createElement('iframe');
+        frame.title = APPS[name];
+        frame.name = name;
+        frame.addEventListener('load', () => {
+          const root = frame.contentDocument.documentElement;
+          root.dataset.theme = theme;
+          // đổi chế độ trong Settings của từng phần thì cả khung đổi theo
+          new MutationObserver(() => { if (root.dataset.theme !== theme) setTheme(root.dataset.theme); })
+            .observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+        });
+        frame.src = name + '/';
+        document.querySelector('#stage').appendChild(frame);
+        frames[name] = frame;
+      }
+      Object.entries(frames).forEach(([key, frame]) => {
+        const hide = key !== name;
+        frame.classList.toggle('enter', !hide && frame.hidden);
+        frame.hidden = hide;
+      });
+      document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.app === name));
+      document.title = APPS[name] + ' - GreenViet Workspace';
+      write('gv-app', name);
+      if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+    }
 
-<main id="tab-log" hidden>
-  <section class="card logcard">
-    <h2>HISTORY LOG</h2>
-    <div class="logwrap" id="logTable"></div>
-  </section>
-</main>
-
-<main id="tab-projects">
-  <section class="hero">
-    <p>LEED Energy Performance</p>
-    <h2>Energy Saving Calculation</h2>
-    <div>
-      <a id="heroOpen">Continue current project</a>
-      <button id="btnNewInList" class="primary">+ New project</button>
-    </div>
-  </section>
-  <div id="totals" class="totals"></div>
-  <section class="card logcard">
-    <h2>PROJECT LIST</h2>
-    <div class="logbar">
-      <input id="projectSearch" placeholder="Search project..." autocomplete="off">
-      <select id="typeFilter"></select>
-      <span id="projectCount"></span>
-    </div>
-    <div class="logwrap" id="projectTable"></div>
-  </section>
-</main>
-
-<dialog id="exportDlg">
-  <form method="dialog">
-    <h3>Export</h3>
-    <p>Format:</p>
-    <div class="formats">
-      <label><input type="radio" name="format" value="xlsx" checked> Excel</label>
-      <label><input type="radio" name="format" value="pdf"> PDF</label>
-    </div>
-    <p>Sheets to export:</p>
-    <label class="chk"><input type="checkbox" value="energy" checked> Energy Calculation</label>
-    <label class="chk"><input type="checkbox" value="solar" checked> LEED - Solar (PV Solar Estimate)</label>
-    <label class="chk"><input type="checkbox" value="history"> History log</label>
-    <div class="dlg-actions"><button value="cancel">Cancel</button><button value="ok" class="primary" id="exportOk">Export</button></div>
-  </form>
-</dialog>
-
-<dialog id="settingsDlg">
-  <form method="dialog">
-    <h3>Settings</h3>
-    <p>Appearance</p>
-    <div class="formats">
-      <label><input type="radio" name="theme" value="light"> <span>Light</span></label>
-      <label><input type="radio" name="theme" value="dark"> <span>Dark mode</span></label>
-    </div>
-    <p>Language</p>
-    <div class="formats">
-      <label><input type="radio" name="lang" value="en"> English</label>
-      <label><input type="radio" name="lang" value="vi"> Tiếng Việt</label>
-    </div>
-    <div class="dlg-actions"><button value="ok" class="primary">Done</button></div>
-  </form>
-</dialog>
-
-<script src="calc.js"></script>
-<script src="history.js"></script>
-<script src="projects.js"></script>
-<script src="app.js"></script>
+    setTheme(theme);
+    document.querySelector('#theme').addEventListener('click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
+    document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.app)));
+    window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+    show(location.hash.slice(1));
+  </script>
 </body>
 </html>

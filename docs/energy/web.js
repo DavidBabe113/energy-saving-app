@@ -84,12 +84,6 @@ window.WEB = true;
   // bản web không có nút tắt app và chỉ xuất Excel
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('#btnQuit').hidden = true;
-    const other = document.createElement('a');
-    other.className = 'tab';
-    other.href = 'timesheet/';
-    other.textContent = 'Timesheet';
-    other.style.textDecoration = 'none';
-    document.querySelector('header nav').appendChild(other);
     const pdf = document.querySelector('#exportDlg input[value="pdf"]');
     pdf.disabled = true;
     pdf.closest('label').hidden = true;

@@ -1,0 +1,11 @@
+/* Khi nằm trong khung chung: bỏ logo, tiêu đề và nút sáng/tối riêng của từng phần */
+@media screen {
+  /* Timesheet */
+  :root.embedded .sidebar .brand, :root.embedded #theme-btn { display:none; }
+  :root.embedded .sidebar { height:48px; }
+  :root.embedded .history { top:60px; }
+  /* Energy Saving */
+  :root.embedded body > header h1 { display:none; }
+  :root.embedded body > header { padding-block:6px; }
+}
+@media screen and (max-width:900px) { :root.embedded .sidebar { height:auto; } }
