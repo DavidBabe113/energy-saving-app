@@ -130,46 +130,59 @@ function ganttRows(projects) {
       node.children.push({task, color:colors.get(node.key)});
     }
     const leaves = node => node.task ? [node.task] : node.children.flatMap(leaves);
-    const walk = (node, level) => {
-      if (node.task) { rows.push({kind:"task", level, project, task:node.task, color:node.color, name:node.task.name, start:taskStart(node.task), end:taskEnd(node.task), days:taskDays(node.task), progress:taskProgress(node.task)}); return; }
+    const walk = (node, level, hide = false) => {
+      if (node.task) { rows.push({kind:"task", level, hide, project, task:node.task, color:node.color, name:node.task.name, start:taskStart(node.task), end:taskEnd(node.task), days:taskDays(node.task), progress:taskProgress(node.task)}); return; }
       const inside = leaves(node);
       const starts = inside.map(taskStart).filter(Boolean).sort(), ends = inside.map(taskEnd).filter(Boolean).sort();
       const weight = sum(inside.map(task => taskDays(task) || 1));
-      const row = {kind:"group", level, project, key:node.key, name:node.name, start:starts[0] ?? "", end:ends[ends.length - 1] ?? "",
+      const row = {kind:"group", level, hide, project, key:node.key, name:node.name, start:starts[0] ?? "", end:ends[ends.length - 1] ?? "",
         progress:Math.round(sum(inside.map(task => taskProgress(task) * (taskDays(task) || 1))) / (weight || 1)), top:level === 0};
       row.days = workdays(row.start, row.end);
       rows.push(row);
       // earliest first, so the bars step down like a schedule; undated rows stay at the end
       const firstDate = child => leaves(child).map(taskStart).filter(Boolean).sort()[0] ?? "9999";
-      if (!ganttClosed.has(node.key)) [...node.children].sort((a,b) => firstDate(a).localeCompare(firstDate(b))).forEach(child => walk(child, level + 1));
+      [...node.children].sort((a,b) => firstDate(a).localeCompare(firstDate(b))).forEach(child => walk(child, level + 1, hide || ganttClosed.has(node.key)));
     };
     walk(root, 0);
   }
-  return rows;
+  rows.forEach((row, i) => { row.no = i + 1; });
+  const visible = rows.filter(row => !row.hide);
+  visible.numbers = new Map(rows.filter(row => row.task).map(row => [row.task.id, row.no]));
+  return visible;
 }
 
 // ---------- drawing ----------
+// Look and layout follow Microsoft Project: ID / Task Name / Duration / Start / Finish / Predecessors
+// next to a two-tier timeline, with the dates written after every bar.
 const gxDate = date => date ? formatDate(date) : "";
-const gxColumns = () => ganttDetail ? "44px 270px 76px 96px 96px" : "44px 280px";
-const gxGridWidth = () => ganttDetail ? 582 : 324;
-const gxHeadHeight = () => ganttZoom === "day" ? 46 : 36;
+const gxShort = date => { const day = fromIso(date); return day.getDate() + " " + MONTHS[day.getMonth()] + (day.getFullYear() !== fromIso(today()).getFullYear() ? " " + String(day.getFullYear()).slice(2) : ""); };
+const gxColumns = () => "44px 250px 74px 96px 96px 96px";
+const gxGridWidth = () => 656;
+const gxHeadHeight = () => 46;
+const GX_TAIL = 190;      // room for the date note after the last bar
 
 function ganttGrid(rows) {
   const cols = 'style="grid-template-columns:' + gxColumns() + '"';
-  return rows.map((row, i) => {
+  const numbers = rows.numbers ?? new Map();
+  return rows.map(row => {
     const pad = 'style="padding-left:' + (8 + row.level * 16) + 'px"';
-    const number = '<span class="gx-num">' + (i + 1) + '.</span>';
+    const number = '<span class="gx-num">' + row.no + '</span>';
+    const days = row.days ? row.days + (row.days === 1 ? " day" : " days") : "";
     if (row.kind === "group") {
       const open = !ganttClosed.has(row.key);
       return '<div class="gx-row gx-group" ' + cols + '>' + number + '<span class="gx-name" ' + pad + '><button type="button" class="gx-toggle" data-action="gantt-toggle" data-key="' + e(row.key) + '" aria-expanded="' + open + '" aria-label="' + (open ? "Collapse " : "Expand ") + e(row.name) + '">' + (open ? "−" : "+") + '</button><span title="' + e(row.name) + '">' + e(row.name) + '</span></span>' +
-        (ganttDetail ? '<span>' + (row.days ? row.days + (row.days === 1 ? " day" : " days") : "") + '</span><span>' + gxDate(row.start) + '</span><span>' + gxDate(row.end) + '</span>' : "") + '</div>';
+        '<span>' + days + '</span><span>' + gxDate(row.start) + '</span><span>' + gxDate(row.end) + '</span><span></span></div>';
     }
     const attrs = 'data-gantt-task="' + e(row.task.id) + '"';
     const late = row.task.due && row.task.due < today() && row.progress < 100;
     const dateInput = (fieldName, value, label, extra = "") => '<span><input class="gx-input' + extra + '" type="text" data-date-text inputmode="numeric" placeholder="dd/mm/yyyy" value="' + gxDate(value) + '" ' + attrs + ' data-field="' + fieldName + '" aria-label="' + label + ' of ' + e(row.name) + '"></span>';
+    const after = (row.task.after ?? []).map(id => numbers.get(id)).filter(Boolean).join(", ");
+    const cells = ganttDetail
+      ? '<span><input class="gx-input" type="number" min="1" max="999" step="1" value="' + (row.days || "") + '" placeholder="days" ' + attrs + ' data-field="days" aria-label="Duration in working days of ' + e(row.name) + '"></span>' +
+        dateInput("start", row.task.start, "Start") + dateInput("due", row.task.due, "Finish", late ? " gx-late" : "")
+      : '<span>' + days + '</span><span>' + gxDate(row.task.start) + '</span><span' + (late ? ' class="gx-late"' : "") + '>' + gxDate(row.task.due) + '</span>';
     return '<div class="gx-row" ' + cols + '>' + number + '<span class="gx-name" ' + pad + '><button type="button" class="gx-link' + (late ? " gx-late" : "") + '" data-action="gantt-edit" data-id="' + e(row.task.id) + '" title="' + e(row.name + (late ? " (late)" : "")) + '">' + e(row.name) + '</button></span>' +
-      (ganttDetail ? '<span><input class="gx-input" type="number" min="1" max="999" step="1" value="' + (row.days || "") + '" placeholder="days" ' + attrs + ' data-field="days" aria-label="Duration in working days of ' + e(row.name) + '"></span>' +
-        dateInput("start", row.task.start, "Start") + dateInput("due", row.task.due, "End", late ? " gx-late" : "") : "") + '</div>';
+      cells + '<span title="Predecessors">' + e(after) + '</span></div>';
   }).join("");
 }
 
@@ -191,60 +204,82 @@ function ganttTimeline(rows) {
     first = weekOf(low);
     total = Math.min(1500, Math.max(Math.ceil(room / dayWidth), daysBetween(first, high) + 15));
   }
-  const headH = gxHeadHeight(), W = Math.round(total * dayWidth), H = rows.length * GX_ROW;
+  const headH = gxHeadHeight(), half = headH / 2, W = Math.round(total * dayWidth), H = rows.length * GX_ROW, full = W + GX_TAIL;
   const x = date => daysBetween(first, date) * dayWidth;
   const line = (at, from, to, css = "gx-line") => '<line class="' + css + '" x1="' + at + '" x2="' + at + '" y1="' + from + '" y2="' + to + '"/>';
+  const text = (label, at, y, anchor, css = "gx-week") => '<text class="' + css + '" x="' + at + '" y="' + y + '" text-anchor="' + anchor + '">' + e(label) + '</text>';
 
-  let head = '<svg class="gx-svg" width="' + W + '" height="' + headH + '" aria-hidden="true">';
+  // two tiers: month: year / month, week: month / week start, day: week start / weekday
+  let head = '<svg class="gx-svg" width="' + full + '" height="' + headH + '" aria-hidden="true"><line class="gx-rule" x1="0" x2="' + full + '" y1="' + half + '" y2="' + half + '"/>';
   let back = "";
   if (ganttZoom === "month") {
+    let yearFrom = first;
     for (let date = first; daysBetween(first, date) < total; date = monthStart(date, 1)) {
-      const left = x(date), width = x(monthStart(date, 1)) - left, day = fromIso(date);
-      head += line(left, 0, headH, "gx-rule") + '<text class="gx-week" x="' + (left + width / 2) + '" y="22" text-anchor="middle">' + MONTHS[day.getMonth()] + (day.getMonth() === 0 || date === first ? " " + String(day.getFullYear()).slice(2) : "") + '</text>';
-      back += line(left, 0, H, "gx-rule");
+      const left = x(date), next = monthStart(date, 1), width = x(next) - left, day = fromIso(date);
+      head += line(left, half, headH, "gx-rule") + text(MONTHS[day.getMonth()], left + width / 2, 36, "middle");
+      back += line(left, 0, H, day.getMonth() === 0 ? "gx-rule" : "gx-line");
+      const yearEnds = day.getMonth() === 11 || daysBetween(first, next) >= total;
+      if (yearEnds) {
+        const from = x(yearFrom), to = Math.min(W, x(next));
+        head += line(from, 0, half, "gx-rule") + text(String(fromIso(yearFrom).getFullYear()), (from + to) / 2, 16, "middle");
+        yearFrom = next;
+      }
     }
   } else {
-    for (let i = 0; i < total; i++) {
+    let monthFrom = 0;
+    for (let i = 0; i <= total; i++) {
       const date = addDays(first, i), day = fromIso(date), left = i * dayWidth;
-      if (ganttZoom === "day") {
-        if (isWeekend(date)) {
-          back += '<rect class="gx-weekend" x="' + left + '" y="0" width="' + dayWidth + '" height="' + H + '"/>';
-          head += '<rect class="gx-weekend" x="' + left + '" y="23" width="' + dayWidth + '" height="23"/>';
-        }
-        head += '<text class="gx-day" x="' + (left + dayWidth / 2) + '" y="38" text-anchor="middle">' + "SMTWTFS"[day.getDay()] + '</text>' + line(left, 23, headH);
+      if (i < total && isWeekend(date)) back += '<rect class="gx-weekend" x="' + left + '" y="0" width="' + dayWidth + '" height="' + H + '"/>';
+      if (i === total || (day.getDate() === 1 && i > 0)) {
+        const from = monthFrom * dayWidth, mid = addDays(first, monthFrom), label = MONTHS[fromIso(mid).getMonth()] + " " + fromIso(mid).getFullYear();
+        // a month cut short at the left edge has no room for its name
+        head += line(from, 0, half, "gx-rule") + (i * dayWidth - from >= 70 ? text(label, from + 6, 16, "start") : "");
+        monthFrom = i;
       }
-      if (day.getDay() !== 1) continue;
-      head += line(left, 0, ganttZoom === "day" ? 23 : headH, "gx-rule") + '<text class="gx-week" x="' + (left + 4) + '" y="' + (ganttZoom === "day" ? 16 : 22) + '">' + day.getDate() + " " + MONTHS[day.getMonth()] + '</text>';
-      back += line(left, 0, H, "gx-rule");
+      if (i === total) break;
+      if (ganttZoom === "day") {
+        if (isWeekend(date)) head += '<rect class="gx-weekend" x="' + left + '" y="' + half + '" width="' + dayWidth + '" height="' + half + '"/>';
+        head += text(String(day.getDate()), left + dayWidth / 2, 36, "middle", "gx-day") + line(left, half, headH);
+        back += line(left, 0, H, day.getDay() === 1 ? "gx-rule" : "gx-line");
+      } else if (day.getDay() === 1) {
+        head += line(left, half, headH, "gx-rule") + text(String(day.getDate()), left + 3, 36, "start");
+        back += line(left, 0, H, "gx-line");
+      }
     }
-    if (ganttZoom === "day") head += '<line class="gx-rule" x1="0" x2="' + W + '" y1="23" y2="23"/>';
   }
   head += '</svg>';
-  for (let i = 1; i <= rows.length; i++) back += '<line class="gx-line" x1="0" x2="' + W + '" y1="' + i * GX_ROW + '" y2="' + i * GX_ROW + '"/>';
+  for (let i = 1; i <= rows.length; i++) back += '<line class="gx-line" x1="0" x2="' + full + '" y1="' + i * GX_ROW + '" y2="' + i * GX_ROW + '"/>';
 
   const places = new Map();
   let bars = "";
   rows.forEach((row, i) => {
     const y = i * GX_ROW, mid = y + GX_ROW / 2, delay = 'style="animation-delay:' + Math.min(i * 45, 900) + 'ms"';
+    let noteFrom = 0;
     if (row.top && row.project.deadline) {
       const at = x(row.project.deadline) + dayWidth / 2;
+      noteFrom = at + 14;
       bars += '<g><title>' + e("Deadline " + formatDate(row.project.deadline)) + '</title><path class="gx-diamond" d="M' + at + ',' + (mid - 8) + 'l8,8l-8,8l-8,-8z"/></g>';
     }
     if (!row.start) return;
     const left = x(row.start), width = Math.max(6, x(row.end) + dayWidth - left), right = left + width;
     const tip = '<title>' + e(row.name + ": " + formatDate(row.start) + " → " + formatDate(row.end) + ", " + row.progress + "% done") + '</title>';
+    // dates written after the bar, like the labels in MS Project
+    const range = row.start === row.end ? gxShort(row.start) : gxShort(row.start) + " – " + gxShort(row.end);
+    const note = range + (row.progress ? " · " + row.progress + "%" : "") + (row.top && row.project.deadline ? " · due " + gxShort(row.project.deadline) : "");
+    const noteAt = Math.max(right + 12, noteFrom);
+    const label = '<text class="gx-note" x="' + noteAt + '" y="' + (mid + 4) + '">' + e(note) + '</text>';
     if (row.kind === "group") {
       bars += '<g class="gx-grow" ' + delay + '>' + tip + '<path class="gx-summary" d="M' + left + ',' + (y + 9) + 'H' + right + 'V' + (y + 21) + 'L' + (right - 5) + ',' + (y + 16) + 'H' + (left + 5) + 'L' + left + ',' + (y + 21) + 'Z"/>' +
-        (row.progress ? '<rect class="gx-summary-done" x="' + left + '" y="' + (y + 11) + '" width="' + (width * row.progress / 100) + '" height="3"/>' : "") + '</g>';
+        (row.progress ? '<rect class="gx-summary-done" x="' + left + '" y="' + (y + 11) + '" width="' + (width * row.progress / 100) + '" height="3"/>' : "") + '</g>' + label;
       return;
     }
     places.set(row.task.id, {left, right, mid, row});
     const dated = row.task.start && row.task.due;
-    bars += '<g class="gx-bar gx-grow" ' + delay + ' data-action="gantt-edit" data-id="' + e(row.task.id) + '">' + tip +
-      (dated ? '<rect class="gx-body" x="' + left + '" y="' + (y + 8) + '" width="' + width + '" height="' + (GX_ROW - 16) + '" rx="3" fill="' + row.color + '"/>' +
-        (row.progress ? '<rect class="gx-progress" x="' + left + '" y="' + (y + 8) + '" width="' + (width * row.progress / 100) + '" height="' + (GX_ROW - 16) + '" rx="3"/>' : "")
-        : '<path d="M' + (left + 6) + ',' + (mid - 7) + 'l7,7l-7,7l-7,-7z" fill="' + row.color + '"/>') + '</g>' +
-      (row.progress ? '<text class="gx-percent" x="' + (right + 12) + '" y="' + (mid + 4) + '">' + row.progress + '%</text>' : "");
+    const late = dated && row.task.due < today() && row.progress < 100;
+    bars += '<g class="gx-bar gx-grow' + (late ? " gx-overdue" : "") + '" ' + delay + ' data-action="gantt-edit" data-id="' + e(row.task.id) + '">' + tip +
+      (dated ? '<rect class="gx-body" x="' + left + '" y="' + (y + 8) + '" width="' + width + '" height="' + (GX_ROW - 16) + '" rx="1.5"/>' +
+        (row.progress ? '<rect class="gx-progress" x="' + left + '" y="' + (y + 12) + '" width="' + (width * row.progress / 100) + '" height="4"/>' : "")
+        : '<path class="gx-mile" d="M' + (left + 6) + ',' + (mid - 7) + 'l7,7l-7,7l-7,-7z"/>') + '</g>' + label;
   });
 
   // elbow connectors: out of the end of one bar, down between the rows, into the start of the next
@@ -260,7 +295,7 @@ function ganttTimeline(rows) {
   }
   const now = x(today()) + dayWidth / 2;
   const todayLine = now >= 0 && now <= W ? line(now, 0, H, "gx-today") : "";
-  return {head, body:'<svg class="gx-svg" width="' + W + '" height="' + H + '" role="img" aria-label="Task timeline">' + back + todayLine + links + bars + '</svg>'};
+  return {head, body:'<svg class="gx-svg" width="' + full + '" height="' + H + '" role="img" aria-label="Task timeline">' + back + todayLine + links + bars + '</svg>'};
 }
 
 // Only projects with a deadline are drawn.
@@ -279,7 +314,7 @@ function ganttView(projects, actions = "") {
     button(ganttFull ? "⤡ Exit full screen" : "⤢ Full screen", "gantt-full", "", 'aria-pressed="' + ganttFull + '"') + '</div></div>';
   const timeline = ganttTimeline(rows);
   return '<div class="gx-view' + (ganttFull ? " gx-full" : "") + '">' + tools + '<div class="gx-scroll' + (animate ? " gx-animate" : "") + '" tabindex="0" aria-label="Gantt chart"><div class="gx-inner">' +
-    '<div class="gx-band gx-top"><div class="gx-left"><div class="gx-row gx-header" style="grid-template-columns:' + gxColumns() + ';height:' + gxHeadHeight() + 'px"><span class="gx-num">ID</span><span class="gx-title">Task</span>' + (ganttDetail ? '<span>Duration</span><span>Start</span><span>End</span>' : "") + '</div></div>' + timeline.head + '</div>' +
+    '<div class="gx-band gx-top"><div class="gx-left"><div class="gx-row gx-header" style="grid-template-columns:' + gxColumns() + ';height:' + gxHeadHeight() + 'px"><span class="gx-num">ID</span><span class="gx-title">Task Name</span><span>Duration</span><span>Start</span><span>Finish</span><span>Predecessors</span></div></div>' + timeline.head + '</div>' +
     '<div class="gx-band"><div class="gx-left">' + ganttGrid(rows) + '</div>' + timeline.body + '</div></div></div></div>';
 }
 
