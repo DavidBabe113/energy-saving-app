@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energy Saving Calculation - GreenViet</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="theme.css">
+<script src="i18n.js"></script>
+</head>
+<body>
+<header>
+  <h1>LEED - ENERGY SAVING CALCULATION</h1>
+  <nav>
+    <button class="tab active" data-tab="projects">Projects</button>
+  </nav>
+  <div class="project">
+    <select id="projectList" title="Select project"></select>
+    <button id="btnNew">+ New project</button>
+    <button id="btnCopy">Duplicate</button>
+    <button id="btnDelete">Delete</button>
+    <span id="saved"></span>
+  </div>
+  <div class="actions">
+    <button id="btnOpen" title="Import a project from a .json file">Import</button>
+    <button id="btnSave" title="Download the project as a .json file">Backup</button>
+    <button id="btnRecordSave" class="primary save" title="Save and record in the History log (Ctrl+S)">Save</button>
+    <button class="primary" id="btnExport">Export</button>
+    <button id="btnSettings">Settings</button>
+    <button id="btnQuit" title="Close the app">✕</button>
+    <input type="file" id="fileOpen" accept=".json" hidden>
+  </div>
+  <div id="projectBar" hidden>
+    <b id="projectBarName"></b>
+    <nav>
+      <button class="tab" data-view="energy">Energy Calculation</button>
+      <button class="tab" data-view="solar">LEED - Solar</button>
+      <button class="tab" data-view="log">History log</button>
+    </nav>
+    <button id="btnRevision">Update revision</button>
+  </div>
+</header>
+<div id="viewMenu" hidden>
+  <small id="viewMenuName"></small>
+  <button data-view="energy">Energy Calculation</button>
+  <button data-view="solar">LEED - Solar</button>
+  <button data-view="log">History log</button>
+</div>
+<div id="status" hidden></div>
+
+<main id="tab-energy" class="split" hidden>
+  <div class="pane left">
+    <div class="cards">
+      <section class="card"><h2>GENERAL INFORMATION</h2><div id="general" class="form"></div></section>
+      <section class="card"><h2>RESULTS</h2><div id="results" class="form"></div></section>
+      <section class="card"><h2>TARGET</h2><div id="target" class="form"></div></section>
+    </div>
+    <section class="card detail">
+      <h2>DETAIL</h2>
+      <div class="hint">Grey cells = input. Faded text = auto value, type to override. You can paste a block of cells from Excel.</div>
+      <div class="scroll"><table id="detail"></table></div>
+    </section>
+    <section class="card compare">
+      <h3>Baseline vs Proposed by end use (kWh/year)</h3>
+      <div class="tablebox"><div id="compareTable"></div></div>
+    </section>
+    <datalist id="zones"></datalist>
+  </div>
+  <aside class="pane right">
+    <div id="scoreEnergy" class="scores"></div>
+    <section class="card"><div id="kpi" class="kpi"></div></section>
+    <section class="card"><h3>Baseline vs Proposed by end use</h3><div id="chartCompare" class="chart"></div></section>
+    <section class="card"><h3>Energy vs Baseline: no solar / with solar</h3><div id="chartSaving" class="chart"></div></section>
+    <section class="card"><h3>% Saving by end use: Proposed vs Baseline</h3><div id="chartUseSaving" class="chart"></div></section>
+    <section class="card"><h3>Proposed: end use / Total</h3><div id="chartShare" class="chart"></div></section>
+  </aside>
+</main>
+
+<main id="tab-solar" class="split" hidden>
+  <div class="pane left">
+    <section class="card solar">
+      <h2 class="pv">PV Solar Estimate</h2>
+      <div id="solarHead" class="form two"></div>
+      <h3>INPUT</h3>
+      <div id="solarInput" class="form"></div>
+      <button id="btnPull">Sync again from Energy Calculation</button>
+      <h3>Results</h3>
+      <div id="solarResults" class="form"></div>
+    </section>
+  </div>
+  <aside class="pane right">
+    <div id="scoreSolar" class="scores"></div>
+    <section class="card"><h3>Energy use without / with PV Solar (kWh/year)</h3><div id="solarChart" class="chart tall"></div></section>
+    <section class="card compare">
+      <h3>Without / with PV Solar</h3>
+      <div class="tablebox"><div id="solarTable"></div></div>
+    </section>
+  </aside>
+</main>
+
+<main id="tab-log" hidden>
+  <section class="card logcard">
+    <h2>HISTORY LOG</h2>
+    <div class="logwrap" id="logTable"></div>
+  </section>
+</main>
+
+<main id="tab-projects">
+  <section class="hero">
+    <p>LEED Energy Performance</p>
+    <h2>Energy Saving Calculation</h2>
+    <div>
+      <a id="heroOpen">Continue current project</a>
+      <button id="btnNewInList" class="primary">+ New project</button>
+    </div>
+  </section>
+  <div id="totals" class="totals"></div>
+  <section class="card logcard">
+    <h2>PROJECT LIST</h2>
+    <div class="logbar">
+      <input id="projectSearch" placeholder="Search project..." autocomplete="off">
+      <select id="typeFilter"></select>
+      <span id="projectCount"></span>
+    </div>
+    <div class="logwrap" id="projectTable"></div>
+  </section>
+</main>
+
+<dialog id="exportDlg">
+  <form method="dialog">
+    <h3>Export</h3>
+    <p>Format:</p>
+    <div class="formats">
+      <label><input type="radio" name="format" value="xlsx" checked> Excel</label>
+      <label><input type="radio" name="format" value="pdf"> PDF</label>
+    </div>
+    <p>Sheets to export:</p>
+    <label class="chk"><input type="checkbox" value="energy" checked> Energy Calculation</label>
+    <label class="chk"><input type="checkbox" value="solar" checked> LEED - Solar (PV Solar Estimate)</label>
+    <label class="chk"><input type="checkbox" value="history"> History log</label>
+    <div class="dlg-actions"><button value="cancel">Cancel</button><button value="ok" class="primary" id="exportOk">Export</button></div>
+  </form>
+</dialog>
+
+<dialog id="settingsDlg">
+  <form method="dialog">
+    <h3>Settings</h3>
+    <p>Appearance</p>
+    <div class="formats">
+      <label><input type="radio" name="theme" value="light"> <span>Light</span></label>
+      <label><input type="radio" name="theme" value="dark"> <span>Dark mode</span></label>
+    </div>
+    <p>Language</p>
+    <div class="formats">
+      <label><input type="radio" name="lang" value="en"> English</label>
+      <label><input type="radio" name="lang" value="vi"> Tiếng Việt</label>
+    </div>
+    <div class="dlg-actions"><button value="ok" class="primary">Done</button></div>
+  </form>
+</dialog>
+
+<script src="calc.js"></script>
+<script src="history.js"></script>
+<script src="projects.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
