@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Projects">
   <title>Project Management</title>
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -119,7 +123,32 @@
     #payList label:hover { background:var(--field); }
     #payList small { margin-left:auto; color:var(--muted); font-weight:400; }
     #payHint { margin:0; color:var(--muted); font-size:14px; }
-    @media (max-width:760px) { body { flex-direction:column; } .side { flex:none; flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; border-right:0; border-bottom:1px solid var(--line); padding:8px 12px; } nav { flex-direction:row; flex-wrap:wrap; } nav button { padding:8px 12px; } #theme { margin:0 0 0 auto; } #hub::before { inset:0; } }
+    /* iPhone / small screens: tabs at the bottom like a native app, tools as a strip above them */
+    @media (max-width:760px) {
+      html, body { height:100dvh; }
+      body { flex-direction:column; }
+      .main { order:1; flex:1; min-height:0; }
+      .side { order:2; flex:none; flex-direction:column; gap:0; padding:0 0 env(safe-area-inset-bottom); border-right:0; border-top:1px solid var(--line); background:var(--bg); }
+      .brand { display:none; }
+      nav { flex-direction:row; gap:4px; padding:6px 8px; }
+      nav button { flex:1 1 0; min-width:0; justify-content:center; text-align:center; padding:11px 4px; font-size:13px; min-height:44px; }
+      #projNav { order:-1; flex-direction:row; gap:6px; padding:8px 10px; border-top:0; border-bottom:1px solid var(--line); overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+      #projNav::-webkit-scrollbar { display:none; }
+      #projNav .pn-title { display:none; }
+      #projNav button { flex:none; padding:9px 16px; min-height:40px; border-radius:999px; background:var(--field); white-space:nowrap; box-shadow:none !important; }
+      #projNav button[aria-current="true"] { background:var(--ink); color:var(--invert); }
+      #theme { position:fixed; top:calc(10px + env(safe-area-inset-top)); right:10px; margin:0; width:34px; height:34px; z-index:40; background:var(--bg); }
+      #projBar { padding:calc(12px + env(safe-area-inset-top)) 56px 10px 16px; gap:8px; }
+      #projBar h1 { font-size:22px; }
+      #hub { padding:calc(18px + env(safe-area-inset-top)) 14px 24px; }
+      #hub::before { inset:0 0 auto 0; }
+      #hubSearch { width:100%; }
+      #hub .head { flex-wrap:wrap; gap:10px; padding-right:44px; }
+      #hub table { font-size:13px; }
+      #hubTotals { grid-template-columns:repeat(2,1fr); }
+      #syncState { position:static; max-width:none; padding:4px 12px 0; text-align:center; }
+      button, select, input { font-size:16px; }
+    }
     @media print { .side { display:none; } }
   </style>
 </head>
