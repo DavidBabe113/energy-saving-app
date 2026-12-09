@@ -15,7 +15,7 @@
 
   // gỡ Task Tracker và Meeting Notes khỏi app
   const style = document.createElement('style');
-  style.textContent = '#tabTT,#bToolsS,#bIssueS,#bLibS,#setTabs [data-t="mt"]{display:none!important}';
+  style.textContent = '#tabTT,#bToolsS,#bIssueS,#bLibS,#bHist,#setTabs [data-t="mt"]{display:none!important}';
   document.head.appendChild(style);
   ready.then(() => {
     const draw = G.getRenderTools();
@@ -24,6 +24,16 @@
       document.querySelectorAll('#tl .toolcard').forEach(card => { if (/^(Task Tracker|Meeting Notes)/.test(card.textContent.trim())) card.remove(); });
     });
   }).catch(() => {});
+
+  // đi theo flow List Project -> dự án: màn danh sách Scorecard (3 dự án) không bao giờ hiện, lùi ra là về List Project
+  let backTimer = 0;
+  new MutationObserver(() => {
+    clearTimeout(backTimer);
+    backTimer = setTimeout(() => {
+      const box = document.querySelector('#scr');
+      if (box && !box.hidden && box.textContent.trim() && !box.querySelector('input.scname')) parent.gvShow?.('projects');
+    }, 120);
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
   // tên Scorecard chỉ đổi được ở List Project
   new MutationObserver(() => document.querySelectorAll('#scr input.scname').forEach(i => { i.readOnly = true; i.tabIndex = -1; }))

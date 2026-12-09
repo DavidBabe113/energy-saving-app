@@ -287,7 +287,7 @@
       const lit = keep ? 'projects' : name;
       document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.app === lit));
       document.title = APPS[name] + ' - Project Management';
-      if (location.hash !== '#' + lit) history.replaceState(null, '', '#' + lit);
+      if (location.hash !== '#' + lit) history.replaceState(history.state, '', '#' + lit);
       if (name === 'projects') Hub.refresh();
     }
     window.gvShow = show;
@@ -301,9 +301,11 @@
       projNav.querySelector('[data-sub=energy]').hidden = info.om;
       projNav.querySelector('[data-sub=sc]').hidden = !info.bdc;
       projNav.querySelector('[data-sub=om]').hidden = !info.om;
-      projNav.querySelectorAll('button').forEach(b => b.toggleAttribute('aria-current', b.dataset.sub === sub));
       projNav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', String(b.dataset.sub === sub)));
+      // vào công cụ của dự án thì thêm một bước lịch sử: nút Back của trình duyệt lùi ra List Project
+      if (sub && !(history.state && history.state.pm === sub)) history.pushState({ pm: sub }, '', '#projects');
     };
+    window.addEventListener('popstate', () => show('projects'));
     projNav.addEventListener('click', event => {
       const b = event.target.closest('button[data-sub]');
       if (b) Hub.openTool(b.dataset.sub);
