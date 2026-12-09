@@ -105,7 +105,7 @@ const Hub = (() => {
       ts.open(id);
     } else if (what === 'energy') {
       const en = await tool('energy');
-      show('energy');
+      show('energy', true);
       if (r.energy[0]) await en.open(r.energy[0].id); else await en.add({ name });
     } else if (what === 'rename') {
       const next = (prompt('Project name', r.name) || '').trim().replace(/\s+/g, ' ').slice(0, 140);

@@ -198,9 +198,11 @@
         frame.classList.toggle('enter', !hide && frame.hidden);
         frame.hidden = hide;
       });
-      document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.app === name));
+      // a project opened from List Project stays under List Project in the left menu
+      const lit = keep ? 'projects' : name;
+      document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.app === lit));
       document.title = APPS[name] + ' - Project Management';
-      if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+      if (location.hash !== '#' + lit) history.replaceState(null, '', '#' + lit);
       if (name === 'projects') Hub.refresh();
     }
     window.gvShow = show;
