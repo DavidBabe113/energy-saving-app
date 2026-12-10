@@ -1523,7 +1523,6 @@ function editTaskForm(task, opener) {
     (outsource ? versionField(project, task) : field("Group (use > for sub groups, e.g. Design > Energy)","group",task?.group ?? "",'maxlength="140"'))+
     field("Start date","start",task?.start,'type="date"')+
     field("Due date","due",task?.due,'type="date"')+
-    field("Progress (%)","progress",task?.progress ?? 0,'type="number" min="0" max="100" step="1" inputmode="numeric"')+
     field("Hour budget (0 = none)","budget",task ? taskBudget(task) : DEFAULT_BUDGET,'type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" required')+
     field("Price per hour (VND)","price",task?.price ?? 0,'type="number" min="0" max="1000000000" step="1000" inputmode="numeric"')+
     field("Multiplier (final hours = logged hours × multiplier)","multiplier",task?.multiplier ?? 1,'type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" required')+
@@ -2025,8 +2024,8 @@ document.addEventListener("submit", event => {
   if (!Number.isFinite(price) || price < 0 || price > 1e9) { notify("Enter a price from 0 to 1,000,000,000.",true); return; }
   const budget = Number(String(fields.get("budget")).replace(",","."));
   if (!validBudget(budget)) { notify("Enter an hour budget from 0 to "+BUDGET_MAX+".",true); return; }
-  const progress = Math.round(Number(fields.get("progress") || 0));
-  if (!(progress >= 0 && progress <= 100)) { notify("Enter progress from 0 to 100.",true); return; }
+  // không còn ô Progress: giữ số cũ, chọn Done thì tự thành 100
+  const progress = state.projects.find(item => item.id === projectId)?.tasks.find(item => item.id === id)?.progress ?? 0;
   const group = String(fields.get("group") || "").split(">").map(part => part.trim()).filter(Boolean).join(" > ");
   const task = {id, name, budget, group, progress, after:[], owner:fields.get("owner").trim(), due:fields.get("due"), status:fields.get("status"), multiplier, price:price || priceFor(name), start:fields.get("start")};
   if (save(data => {
