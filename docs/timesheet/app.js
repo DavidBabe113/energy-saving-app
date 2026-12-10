@@ -677,7 +677,7 @@ function paySelect(project, task) {
 function taskTable(project, logs) {
   const outsource = project.team === "Outsource";
   const versioned = project.tasks.some(task => isRevision(task.group));
-  const ordered = versioned ? [...project.tasks].sort((a,b) => (a.group || "").localeCompare(b.group || "", undefined, {numeric:true})) : project.tasks;
+  const ordered = versioned ? newestFirst(project.tasks) : project.tasks;
   return '<table class="task-table"><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Status</th><th>Hours</th><th>Budget (h)</th><th>Multiplier</th><th>Final hours</th><th>Price / h</th><th>Cost</th>'+(outsource ? '<th>Payment</th>' : '')+'</tr></thead><tbody>'+
     (ordered.length?ordered.map((task, index)=>{
       const logged = loggedCents(logs, task);
@@ -1513,11 +1513,13 @@ function createProject(opener, project) {
     (project ? "" : '<p class="muted">After creating, the project opens on its Tasks tab, where you can update each task and its price.</p>')+
     '<div class="dialog-actions"><button class="btn primary" type="submit">'+(project?"Save project":"Create project")+'</button></div></form>',opener);
 }
+// revision mới đứng trên, cũ ở dưới; việc không có revision ở cuối
+const newestFirst = tasks => tasks.some(task => /^Rev\d+$/.test(task.group || "")) ? [...tasks].sort((a,b) => (b.group || "").localeCompare(a.group || "", undefined, {numeric:true})) : tasks;
 // Predecessors: tasks of the same project that would not create a loop.
 function afterField(task) {
   const project = state.projects.find(item => item.id === projectId);
-  const choices = (project?.tasks ?? []).filter(item => item.id !== task?.id && !(task && dependsOn(project, item.id, task.id)));
-  return choices.length ? '<fieldset class="field gx-after"><legend>Starts after</legend>'+choices.map(item => '<label><input type="checkbox" name="after" value="'+e(item.id)+'"'+(task?.after?.includes(item.id)?" checked":"")+'> '+e((item.group ? item.group+" › " : "")+item.name)+'</label>').join("")+'</fieldset>' : "";
+  const choices = newestFirst(project?.tasks ?? []).filter(item => item.id !== task?.id && !(task && dependsOn(project, item.id, task.id)));
+  return choices.length ? '<fieldset class="field gx-after"><legend>Starts after</legend>'+choices.map(item => '<label><input type="checkbox" name="after" value="'+e(item.id)+'"'+(task?.after?.includes(item.id)?" checked":"")+'> '+e((item.group && !item.name.endsWith(item.group) ? item.group+" › " : "")+item.name)+'</label>').join("")+'</fieldset>' : "";
 }
 function editTaskForm(task, opener) {
   const project = state.projects.find(item => item.id === projectId), outsource = project?.team === "Outsource";
