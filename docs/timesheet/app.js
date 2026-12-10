@@ -2025,7 +2025,7 @@ document.addEventListener("submit", event => {
   const budget = Number(String(fields.get("budget")).replace(",","."));
   if (!validBudget(budget)) { notify("Enter an hour budget from 0 to "+BUDGET_MAX+".",true); return; }
   // không còn ô Progress: giữ số cũ, chọn Done thì tự thành 100
-  const progress = state.projects.find(item => item.id === projectId)?.tasks.find(item => item.id === id)?.progress ?? 0;
+  const progress = fields.get("status") === "Hoàn thành" ? 100 : state.projects.find(item => item.id === projectId)?.tasks.find(item => item.id === id)?.progress ?? 0;
   const group = String(fields.get("group") || "").split(">").map(part => part.trim()).filter(Boolean).join(" > ");
   const task = {id, name, budget, group, progress, after:[], owner:fields.get("owner").trim(), due:fields.get("due"), status:fields.get("status"), multiplier, price:price || priceFor(name), start:fields.get("start")};
   if (save(data => {
