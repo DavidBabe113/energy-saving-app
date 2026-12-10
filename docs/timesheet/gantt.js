@@ -9,7 +9,7 @@ const GX_ZOOM = {day:22, week:9, month:3};
 let ganttZoom = "month";
 let ganttDetail = false;
 let ganttFull = false;
-let ganttShowDone = false;   // finished tasks leave the chart unless this is on
+let ganttShowDone = true;    // finished tasks stay on the chart with their dates; the toggle can hide them
 const ganttClosed = new Set();
 
 // ---------- working days (Monday to Friday) ----------
