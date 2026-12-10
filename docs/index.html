@@ -172,6 +172,11 @@
       .brand { font-size:12px; gap:6px; padding:2px; }
       .brand img { width:24px; height:24px; }
     }
+      /* the shared title bar looks like the Project page header */
+    #projBar h1 { font-size:clamp(32px,4vw,48px); font-weight:900; letter-spacing:-1px; }
+    @media (min-width:761px) and (min-height:501px) { #projBar.over { height:112px; padding-left:24px; } #projBar.over h1 { font-size:clamp(32px,4vw,48px); } }
+    @media (max-width:760px) { #projBar { border-bottom:0; align-items:center; padding-bottom:0; } #projBar h1 { font-size:32px; } }
+    @media (orientation:landscape) and (max-height:500px) { #projBar h1, #projBar.over h1 { font-size:22px; } }
   </style>
 </head>
 <body>

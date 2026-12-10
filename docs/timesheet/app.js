@@ -412,14 +412,17 @@ function settingsHtml() {
     '<p class="muted">A new task gets its price from this list by name (\"Final\" also matches Final R1 and Final R2). Type the name and the price per hour.</p>'+
     '<form id="prices-form" class="dialog-body" style="padding:0"><label class="field">Price list<textarea name="prices" rows="'+Math.max(5,state.prices.length+1)+'" spellcheck="false">'+e(state.prices.join("\n"))+'</textarea></label>'+
     '<div class="actions"><button class="btn primary" type="submit">Save price list</button>'+button("Apply to tasks without a price","apply-prices")+'</div></form></section>'+
-    '<section class="panel summary-panel" style="max-width:820px"><div class="section-head"><h2>Job types</h2></div>'+
-    '<p class="muted">Every dropdown (projects, Summary, new project, task lists) follows this list. A job type that is used by a project cannot be removed.</p>'+
-    '<div class="actions" style="margin-bottom:10px">'+TEAMS.map(team => '<span class="badge">'+e(teamLabel(team))+(DEFAULT_JOBS.includes(team) || state.projects.some(project => project.team === team) ? "" : ' <button type="button" class="btn text" data-action="remove-jobtype" data-name="'+e(team)+'" aria-label="Remove '+e(team)+'">×</button>')+'</span>').join("")+'</div>'+
-    '<form id="jobtype-form" class="actions"><input name="jobtype" placeholder="New job type, e.g. Freelance" maxlength="40" required><button class="btn primary" type="submit">Add job type</button></form></section>'+
-    '<section class="panel summary-panel" style="max-width:820px"><div class="section-head"><h2>Default task lists</h2></div>'+
-    '<p class="muted">Every new project starts with the tasks below. Each row is one task: its group, the working days it takes, and which task it follows. Leave the price empty to use the Price list.</p>'+
-    '<form id="templates-form" class="dialog-body" style="padding:0">'+TEMPLATE_KEYS.map((key,i) => '<label class="field">'+e(TYPES.includes(key) ? typeLabel(key) : teamLabel(key)+" (job type)")+'<textarea name="t'+i+'" rows="'+Math.max(2,Math.min(8,(state.templates[key]?.length||0)+1))+'" spellcheck="false">'+e((state.templates[key]||[]).join("\n"))+'</textarea></label>').join("")+
-    '<div class="actions"><button class="btn primary" type="submit">Save default task lists</button></div></form></section>'+
+    '<section class="panel summary-panel" style="max-width:920px"><div class="section-head"><h2>Job types &amp; default tasks</h2></div>'+
+    '<p class="muted">One row per job type (GreenViet has one per service). Open a row to edit the tasks every new project of that kind starts with. An empty price uses the Price list.</p>'+
+    '<form id="jobtype-form" class="actions" style="margin-bottom:12px"><input name="jobtype" placeholder="New job type, e.g. Freelance" maxlength="40" required><button class="btn primary" type="submit">Add job type</button></form>'+
+    '<form id="templates-form" class="dialog-body" style="padding:0">'+TEMPLATE_KEYS.map((key,i) => {
+      const own = !TYPES.includes(key), name = own ? teamLabel(key) : "GreenViet · "+typeLabel(key), count = (state.templates[key] || []).length;
+      const removable = own && !DEFAULT_JOBS.includes(key) && !state.projects.some(project => project.team === key);
+      return '<details class="job-row" data-key="'+e(key)+'"'+(openJobRows.has(key) ? " open" : "")+'><summary><strong>'+e(name)+'</strong><span class="muted">'+count+' task'+(count === 1 ? "" : "s")+'</span>'+
+        (removable ? '<button type="button" class="btn text" data-action="remove-jobtype" data-name="'+e(key)+'">Remove</button>' : "")+'</summary>'+
+        '<textarea name="t'+i+'" aria-label="'+e(name)+' tasks" rows="4" spellcheck="false">'+e((state.templates[key]||[]).join("\n"))+'</textarea></details>';
+    }).join("")+
+    '<div class="actions job-save"><button class="btn primary" type="submit">Save default tasks</button></div></form></section>'+
     '<section class="panel summary-panel" style="max-width:820px"><div class="section-head"><h2>Backup &amp; restore</h2></div>'+
     '<p class="muted">The JSON backup holds projects, tasks, prices, hours, plans and the save history. Restoring replaces the data currently stored in this browser, so download a backup first if unsure.</p>'+
     '<div class="actions" style="margin-top:12px">'+button("Download backup","export","primary")+button("Restore from file","restore")+'</div></section>'+
@@ -427,6 +430,7 @@ function settingsHtml() {
 }
 // Settings made easy: tabs, and tables instead of text boxes for the price list and the default task lists.
 let settingsTab = 0;
+const openJobRows = new Set();      // rows left open stay open after Save
 function tableEditor(area, columns, toCells, fromCells) {
   area.hidden = true;
   const box = document.createElement("div");
@@ -434,7 +438,7 @@ function tableEditor(area, columns, toCells, fromCells) {
   area.after(box);
   const rows = String(area.value).split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(toCells);
   const sync = () => { area.value = [...box.querySelectorAll("tbody tr")].map(tr => fromCells([...tr.querySelectorAll("input")].map(input => input.value))).filter(Boolean).join("\n"); };
-  const rowHtml = cells => '<tr>' + columns.map((col, i) => '<td><input class="' + (col.cls || "") + '" value="' + e(cells[i] ?? "") + '" placeholder="' + e(col.ph || "") + '"' + (col.num ? ' inputmode="numeric"' : "") + '></td>').join("") + '<td><button type="button" class="btn icon tbl-del" aria-label="Delete row">×</button></td></tr>';
+  const rowHtml = cells => '<tr>' + columns.map((col, i) => '<td><input class="' + (col.cls || "") + '" value="' + e(cells[i] ?? "") + '" placeholder="' + e((typeof col.ph === "function" ? col.ph(cells) : col.ph) || "") + '"' + (col.num ? ' inputmode="numeric"' : "") + '></td>').join("") + '<td><button type="button" class="btn icon tbl-del" aria-label="Delete row">×</button></td></tr>';
   box.innerHTML = '<div class="table-scroll"><table><thead><tr>' + columns.map(col => '<th>' + e(col.h) + '</th>').join("") + '<th></th></tr></thead><tbody>' + rows.map(rowHtml).join("") + '</tbody></table></div><button type="button" class="btn tbl-add">+ Add row</button>';
   box.addEventListener("input", sync);
   box.addEventListener("click", event => {
@@ -445,16 +449,23 @@ function tableEditor(area, columns, toCells, fromCells) {
 function enhanceSettings() {
   const digits = value => String(value).replace(/\D/g, "");
   const prices = document.querySelector('#prices-form textarea[name=prices]');
+  const priceList = new Map(state.prices.map(line => { const item = parseTaskLine(line); return [normalized(item.name), item.price]; }));
+  // every default task also gets a line in the price list, ready for its price
+  if (prices) {
+    const known = new Set(priceList.keys());
+    for (const line of Object.values(state.templates).flat()) { const name = parseTaskLine(line).name; if (name && !known.has(normalized(name))) { known.add(normalized(name)); prices.value += "\n" + name; } }
+  }
+  document.querySelectorAll("details.job-row").forEach(row => row.addEventListener("toggle", () => { if (row.open) openJobRows.add(row.dataset.key); else openJobRows.delete(row.dataset.key); }));
   if (prices) tableEditor(prices, [{h:"Task name", ph:"e.g. Modeling Energy"}, {h:"Price (VND / hour)", num:true, cls:"num"}],
     line => { const item = parseTaskLine(line); return [item.name, item.price || ""]; },
     cells => cells[0].trim() && Number(digits(cells[1])) ? cells[0].trim() + " | " + digits(cells[1]) : "");
   document.querySelectorAll('#templates-form textarea').forEach(area => tableEditor(area,
-    [{h:"Group", ph:"optional"}, {h:"Task", ph:"task name"}, {h:"Price / h", num:true, cls:"num"}, {h:"Days", num:true, cls:"num"}, {h:"After (task names)", ph:"Task A, Task B"}],
+    [{h:"Group", ph:"optional"}, {h:"Task", ph:"task name"}, {h:"Price / h", ph:cells => priceList.get(normalized(cells[1] || "")) || "", num:true, cls:"num"}, {h:"Days", num:true, cls:"num"}, {h:"After (task names)", ph:"Task A, Task B"}],
     line => { const item = parseTaskLine(line); return [item.group, item.name, item.price || "", item.days || "", item.after.join(", ")]; },
     cells => cells[1].trim() ? formatTaskLine({group:cells[0].trim(), name:cells[1].trim(), price:Number(digits(cells[2])) || 0, days:Number(cells[3]) || 0, after:cells[4].split(",").map(part => part.trim()).filter(Boolean)}) : ""));
   const panels = [...main.querySelectorAll("section.panel")], history = main.querySelector(".settings-history");
   const titles = panels.map(panel => panel.querySelector("h2")?.textContent || "");
-  const order = ["Job types", "Price list (VND per hour)", "Default task lists", "Backup & restore"];
+  const order = ["Job types & default tasks", "Price list (VND per hour)", "Backup & restore"];
   const items = order.map(title => ({title:title.replace(" (VND per hour)", ""), node:panels[titles.indexOf(title)]})).filter(item => item.node);
   if (history) items.push({title:"Save history", node:history});
   const show = () => items.forEach((item, i) => { item.node.hidden = i !== settingsTab; });
@@ -1759,7 +1770,7 @@ document.addEventListener("keydown", event => {
 });
 document.addEventListener("submit", event => {
   const form = event.target;
-  if (!["project-form","task-form","templates-form","import-form","plan-form","prices-form","schedule-form"].includes(form.id)) return;
+  if (!["project-form","task-form","templates-form","import-form","plan-form","prices-form","schedule-form","jobtype-form","doc-form"].includes(form.id)) return;
   event.preventDefault();
   const fields = new FormData(form);
   if (form.id==="schedule-form") {

@@ -2,7 +2,6 @@
 @media screen {
   /* Timesheet */
   :root.embedded .sidebar .brand, :root.embedded #theme-btn { display:none; }
-  :root.embedded .sidebar { height:48px; }
   :root.embedded .history { top:60px; }
   :root.embedded details.menu, :root.embedded #nav, :root.embedded #team-filter { display:none; }
   /* Energy Saving: tạo / xoá / danh sách dự án nằm ở tab Projects chung */
@@ -10,7 +9,6 @@
   :root.embedded body > header h1 { display:none; }
   :root.embedded body > header { padding-block:6px; }
 }
-@media screen and (max-width:900px) { :root.embedded .sidebar { height:auto; } }
 
 /* Timesheet: nút Export nằm cùng hàng với Import list và Settings */
 :root.embedded .gv-xmenu { position:relative; }
@@ -34,35 +32,33 @@
 :root.embedded main .page-head:not(.project-head) h1 { display:none !important; }
 :root.embedded main .page-head:not(.project-head) { margin-bottom:12px; }
 
-/* no band along the top: Import / Export float on the title line, content starts right under it */
-@media screen and (min-width:761px) {
-  :root.embedded .sidebar { position:fixed; top:0; right:0; left:auto; width:auto; height:84px; padding-right:28px; background:transparent !important; border:0 !important; box-shadow:none !important; z-index:20; }
-  :root.embedded main { padding-top:92px !important; }
-}
-
-/* same pill buttons for Import / Export / Save on every tool; no lines along the top */
-@media screen and (min-width:761px) {
-  :root.embedded .sidebar .nav-btn, :root.embedded .sidebar .gv-xmenu > summary { display:inline-flex; align-items:center; width:auto; border:1px solid currentColor !important; border-radius:999px !important; padding:6px 16px !important; font:700 14px/1.2 inherit; font-family:inherit; background:transparent; }
+/* ---------- one header for every page, like the Project page ----------
+   The shell writes the big title on the left. This is the strip behind it: solid, so content scrolls under it,
+   with the round pill buttons on the right. */
+:root.embedded { --hdr:#fff; }
+:root.embedded[data-theme="dark"] { --hdr:#000; }
+@media screen {
+  :root.embedded .sidebar { position:fixed; top:0; left:0; right:0; width:auto; height:112px; z-index:20; display:flex; flex-direction:row; justify-content:flex-end; align-items:center; gap:10px; padding:0 24px; background:var(--hdr) !important; border:0 !important; }
+  :root.embedded .sidebar ~ main { padding-top:112px !important; }
+  :root.embedded .sidebar .nav-btn, :root.embedded .sidebar .gv-xmenu > summary { display:inline-flex; width:auto; border:1px solid currentColor !important; border-radius:999px !important; padding:7px 16px !important; font:700 14px/1.2 inherit; font-family:inherit; background:transparent; }
   :root.embedded .sidebar .nav-btn .nav-icon { display:none; }
-  :root.embedded .sidebar { gap:10px; align-items:center; padding-right:24px; }
-  :root.embedded body > header { border-bottom:0 !important; }
+  /* Energy Saving has its own header: same height for the title and buttons, its tabs sit under the title */
+  :root.embedded body > header { padding-top:44px; border-bottom:0 !important; background:var(--hdr) !important; }
 }
-
-@media screen and (min-width:761px) {
-  :root.embedded .sidebar { background:transparent !important; border-radius:0; }
+/* phone upright: the shell title is above the frame, so only a slim row of buttons is needed */
+@media screen and (max-width:760px) {
+  :root.embedded .sidebar { height:52px; padding:0 14px; }
+  :root.embedded .sidebar ~ main { padding-top:52px !important; }
+  :root.embedded body > header { padding-top:8px; }
 }
-
-/* performance: no endless animations (they repaint a large blurred layer 60 times a second) */
-*, *::before, *::after { animation-iteration-count:1 !important; animation-duration:.01s !important; }
+/* phone sideways: little height */
+@media screen and (orientation:landscape) and (max-height:500px) {
+  :root.embedded .sidebar { height:48px; padding:0 10px; }
+  :root.embedded .sidebar ~ main { padding-top:52px !important; }
+  :root.embedded body > header { padding-top:6px; }
+}
+@media print { :root.embedded .sidebar { display:none; } :root.embedded .sidebar ~ main { padding-top:0 !important; } }
 
 /* simple and light: no motion, blur or big shadows */
 *, *::before, *::after { animation:none !important; transition:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; box-shadow:none !important; }
 body::before, body::after { display:none !important; }
-
-/* phone turned sideways: low screen, so a slim title line and no rules under the buttons */
-@media screen and (orientation:landscape) and (max-height:500px) {
-  :root.embedded .sidebar { position:fixed !important; top:0; right:0; left:auto; width:auto !important; height:48px !important; padding-right:10px !important; background:var(--bg-solid, #fff) !important; border:0 !important; }
-  :root.embedded[data-theme="dark"] .sidebar { background:#000 !important; }
-  :root.embedded main { padding-top:52px !important; }
-}
-@media screen and (max-width:760px) { :root.embedded .sidebar, :root.embedded body > header { border:0 !important; } }

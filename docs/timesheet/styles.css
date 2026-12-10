@@ -874,3 +874,10 @@ section[hidden], .settings-history[hidden] { display:none !important; }
   .gx-tools .btn { flex:none; }
 }
 @media (max-width:620px) { .sheet table { min-width:760px; } .sheet .project-col { width:132px; } }
+
+/* Settings: one row per job type */
+.job-row { border:1px solid var(--line, #d2d2d7); border-radius:12px; margin-bottom:8px; padding:0 12px; }
+.job-row > summary { display:flex; align-items:center; gap:12px; padding:11px 0; cursor:pointer; }
+.job-row > summary strong { margin-right:auto; }
+.job-row[open] { padding-bottom:12px; }
+.job-save { position:sticky; bottom:0; padding:10px 0; background:var(--panel, Canvas); }

@@ -150,7 +150,7 @@
   top.innerHTML = '<button type="button" id="gvSave">Save</button><button type="button" id="gvDel">Delete</button><button type="button" id="gvImp">Import</button><span class="gvx"><button type="button" id="gvExp">Export \u25be</button><div id="gvXl" hidden></div></span>';
   document.body.appendChild(top);
   const topStyle = document.createElement('style');
-  topStyle.textContent = '#gvTop{position:fixed;top:0;right:28px;height:84px;z-index:60;display:flex;align-items:center;gap:10px}' +
+  topStyle.textContent = '#gvTop{position:fixed;top:0;left:0;right:0;height:112px;padding-right:24px;justify-content:flex-end;background:#fff;z-index:60;display:flex;align-items:center;gap:10px}:root[data-theme="dark"] #gvTop{background:#000}@media (max-width:760px){#gvTop{height:52px;padding-right:14px}}' +
     '#gvTop button{font-weight:700;font-size:14px;font-family:inherit;line-height:1.2;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:7px 18px;cursor:pointer}' +
     '#gvTop button:hover{background:currentColor;mix-blend-mode:normal}#gvTop button:hover{filter:invert(1)}' +
     '#gvTop .gvx{position:relative}#gvXl{position:absolute;right:0;top:calc(100% + 6px);display:grid;gap:2px;min-width:200px;padding:6px;background:Canvas;color:CanvasText;border:1px solid #8884;border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.3)}' +
