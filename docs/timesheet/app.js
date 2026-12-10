@@ -767,13 +767,15 @@ function pieChart(items, label, center, sub) {
     '<ul class="pie-legend">'+items.map(item => '<li><i style="background:'+item.color+'"></i>'+e((item.icon ? item.icon+" " : "")+item.label)+' <strong>'+e(item.text)+'</strong> <span class="muted">'+Math.round(item.value / total * 100)+'%</span></li>').join("")+'</ul></div>';
 }
 // First line of Summary: say loudly which projects and tasks are late.
-function lateAlert(stats, late) {
-  const projects = stats.filter(item => item.health.label === "Late");
-  if (!projects.length && !late.length) return '<div class="late-alert ok">✓ No late project or task.</div>';
-  const names = late.map(item => item.project.code+" · "+item.task.name+" ("+item.plan.label+")");
-  return '<div class="late-alert" role="alert" title="'+e(names.join(" | "))+'"><strong>▲ '+projects.length+' late project'+(projects.length === 1 ? "" : "s")+' · '+late.length+' late task'+(late.length === 1 ? "" : "s")+'</strong>'+
-    projects.slice(0, 4).map(item => button(item.project.code,"select-project","late-chip",'data-id="'+e(item.project.id)+'"')).join("")+
-    (late.length ? '<span class="late-more">'+e(names.slice(0, 2).join(" · "))+(names.length > 2 ? " …" : "")+'</span>' : "")+'</div>';
+function lateAlert(stats, late, soon = []) {
+  const lateProjects = stats.filter(item => item.health.label === "Late").map(item => item.project);
+  const soonProjects = [...new Map(soon.map(item => [item.project.id, item.project])).values()].filter(project => !lateProjects.includes(project));
+  if (!lateProjects.length && !late.length && !soon.length) return '<div class="late-alert ok">✓ On schedule</div>';
+  const list = items => items.map(item => item.project.code+" · "+item.task.name+" ("+item.plan.label+")").join(" | ");
+  const chip = (project, tone) => button(project.code, "select-project", "late-chip "+tone, 'data-id="'+e(project.id)+'"');
+  const lateBox = lateProjects.length || late.length ? '<span class="la-box late" title="'+e(list(late))+'">▲ '+(lateProjects.length ? lateProjects.length+' late project'+(lateProjects.length === 1 ? "" : "s")+' · ' : "")+late.length+' late task'+(late.length === 1 ? "" : "s")+lateProjects.slice(0, 3).map(project => chip(project, "late")).join("")+'</span>' : "";
+  const soonBox = soon.length ? '<span class="la-box soon" title="'+e(list(soon))+'">⏰ '+(soonProjects.length ? soonProjects.length+' project'+(soonProjects.length === 1 ? "" : "s")+' · ' : "")+soon.length+' task'+(soon.length === 1 ? "" : "s")+' due within '+SOON_DAYS+' days'+soonProjects.slice(0, 3).map(project => chip(project, "soon")).join("")+'</span>' : "";
+  return '<div class="late-alert" role="alert">'+lateBox+soonBox+'</div>';
 }
 function summaryHtml() {
   const scope = summaryTeam ? state.projects.filter(project => (project.team || "GreenViet") === summaryTeam) : state.projects;
@@ -790,7 +792,7 @@ function summaryHtml() {
   const attention = [...late.sort((a,b) => a.plan.days - b.plan.days), ...soon.sort((a,b) => a.plan.days - b.plan.days)];
   return '<header class="page-head"><div><h1>Summary</h1><p class="subtitle">Hours and schedule status for '+(summaryTeam ? summaryTeam+' projects' : 'all projects')+'. Only saved hours are counted.</p></div><div class="actions"><select id="summary-team" aria-label="Team">'+
       [...TEAMS.map(team => [team, teamLabel(team)]),["","All"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select>'+exportMenu('',"summary-xlsx","summary-pdf")+'</div></header>'+
-    lateAlert(stats, late)+
+    lateAlert(stats, late, soon)+
     '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2></div>'+ganttView(scope)+'</section>'+
     '<div class="metrics '+(summaryTeam==="Outsource"?"five":"four")+'">'+metric("Hours logged",hours(totalHours))+metric("Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
     metric("Late tasks",late.length)+metric("Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?metric("Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task))))))):"")+'</div>'+

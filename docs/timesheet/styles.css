@@ -836,3 +836,13 @@ section[hidden], .settings-history[hidden] { display:none !important; }
 .doc-form input { width:100%; }
 .docs-tab { padding:12px 4px; }
 .docs-tab #doc-search { width:100%; max-width:420px; }
+
+/* compact schedule notice: small pills, not a full-width bar */
+.late-alert, .late-alert.ok { display:flex; flex-wrap:wrap; gap:8px; width:auto; padding:0; margin:0 0 12px; background:transparent !important; border:0 !important; font-size:12px; }
+.late-alert.ok { color:#30a46c; font-weight:700; }
+.la-box { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; font-weight:700; }
+.la-box.late { background:#fdecea; color:#9b1c1c; border:1px solid #e5484d; }
+.la-box.soon { background:#fff4e0; color:#8a5200; border:1px solid #f59e0b; }
+[data-theme="dark"] .la-box.late { background:#3a1618; color:#ffb4b4; }
+[data-theme="dark"] .la-box.soon { background:#3a2a10; color:#ffd699; }
+.la-box .late-chip { padding:0 7px; font-size:11px; min-height:0; height:18px; border-radius:999px; border:1px solid currentColor; background:transparent; color:inherit; }
