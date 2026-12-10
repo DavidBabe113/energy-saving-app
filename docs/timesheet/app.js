@@ -824,7 +824,7 @@ function lateAlert(stats, late, soon = []) {
 // Tiền Outsource theo tháng ghi giờ: đã thu, chưa thu, và chưa thu của từng owner
 function monthMoney(scope) {
   const months = new Map(), owners = new Set();
-  for (const project of scope.filter(item => item.team === "Outsource")) {
+  for (const project of scope.filter(item => item.team === "Outsource").sort((a,b) => String(a.code).localeCompare(String(b.code), undefined, {numeric:true}))) {
     for (const task of project.tasks) {
       for (const entry of workLog(new Set([task.id]))) {
         const money = costOf(finalCents(entry.value, task), task);

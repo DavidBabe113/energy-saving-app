@@ -859,3 +859,7 @@ section[hidden], .settings-history[hidden] { display:none !important; }
 .job-row > summary strong { margin-right:auto; }
 .job-row[open] { padding-bottom:12px; }
 .job-save { position:sticky; bottom:0; padding:10px 0; background:var(--panel, Canvas); }
+
+/* số tiền dài không tràn khỏi ô */
+.metrics .metric {flex-wrap:wrap; min-width:0}
+.metrics .metric strong {font-size:clamp(18px,1.7vw,28px); margin-left:auto}
