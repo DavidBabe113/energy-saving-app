@@ -429,7 +429,11 @@ function ganttTimeline(rows) {
 
 // Only projects with a deadline are drawn.
 function ganttView(projects, actions = "") {
-  const shown = projects.filter(project => project.deadline);
+  // trên biểu đồ nhiều dự án, dự án đã xong hết thì không vẽ (mở riêng dự án đó vẫn xem được)
+  const finishedAll = project => project.tasks.length > 0 && project.tasks.every(taskDone);
+  const open = projects.length > 1 ? projects.filter(project => !finishedAll(project)) : projects;
+  if (projects.length > 1 && !open.length) return '<div class="gx-empty"><p class="empty">Every project here is done.</p>' + (actions ? '<div class="actions">' + actions + '</div>' : "") + '</div>';
+  const shown = open.filter(project => project.deadline);
   if (!shown.length) return '<div class="gx-empty"><p class="empty">' + (projects.length === 1
     ? "This project has no deadline, so it has no Gantt chart. Set a deadline to show it."
     : "No project has a deadline yet. Open a project, choose Edit project and set its deadline.") + '</p>' +
