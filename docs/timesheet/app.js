@@ -635,8 +635,6 @@ function statusSelect(task) {
   return '<select class="status-select '+statusTone(task.status)+'" data-status-task="'+e(task.id)+'" aria-label="Status of '+e(task.name)+'">'+
     '<option value="">'+statusLabel("")+'</option>'+STATUSES.map(status => '<option value="'+e(status)+'"'+(status===task.status?" selected":"")+'>'+e(statusLabel(status))+'</option>').join("")+'</select>';
 }
-// Whole-row colour by status: done green, late red, in progress blue, pending review amber.
-const rowTone = task => task.status === "Hoàn thành" ? "row-done" : task.due && task.due < today() ? "row-late" : ({"Đang thực hiện":"row-doing", "Chờ duyệt":"row-review"})[task.status] ?? "";
 // One Export button with Excel and PDF inside (attrs go on both items)
 function exportMenu(attrs, xlsx = "export-xlsx", pdf = "export-pdf") {
   return '<details class="menu"><summary class="btn">Export ▾</summary><div class="menu-list">'+button("Excel",xlsx,"",attrs)+button("PDF",pdf,"",attrs)+'</div></details>';
