@@ -283,8 +283,8 @@ function parseHours(text) {
   return value;
 }
 function assertDay(record, day) {
-  if (dayTotal(record.regular,day) + dayTotal(record.ot,day) > MAX_DAY) {
-    throw new Error("Regular plus OT hours in one day cannot exceed 24.");
+  if (dayTotal(record.regular,day) + dayTotal(record.ot,day) > MAX_DAY * 4) {   // việc chạy song song (mô phỏng) ghi cùng giờ
+    throw new Error("Regular plus OT hours in one day cannot exceed 96.");
   }
 }
 
@@ -635,7 +635,20 @@ function budgetBadge(task, cents) {
   return '<span class="badge budget '+(used > budget ? "red" : "green")+'" title="'+(used > budget ? "Over budget" : "Hours used / budget")+'">'+used+'/'+budget+'</span>';
 }
 const loggedCents = (logs, task) => sum(logs.filter(entry => entry.task.id === task.id).map(entry => entry.value));
-const finalCents = (cents, task) => Math.round(cents * taskMultiplier(task));
+const finalCents = (cents, task) => task.charge != null ? Math.round(task.charge * 100) : Math.round(cents * taskMultiplier(task));
+// tiền theo ngày của một task; giờ tính tiền cố định thì chia theo tỉ lệ giờ đã ghi
+function moneyEntries(task) {
+  const logs = workLog(new Set([task.id]));
+  if (task.charge == null) return logs.map(entry => ({date:entry.date, value:entry.value, cost:costOf(finalCents(entry.value, task), task)}));
+  const total = sum(logs.map(entry => entry.value)), cost = costOf(finalCents(0, task), task);
+  if (!total) return cost ? [{date:task.chargeDate || "", value:0, cost}] : [];
+  let done = 0;
+  return logs.map(entry => {
+    const share = Math.round(cost * (done + entry.value) / total) - Math.round(cost * done / total);
+    done += entry.value;
+    return {date:entry.date, value:entry.value, cost:share};
+  });
+}
 const mult = value => "× " + Number(value).toLocaleString("en-US", {maximumFractionDigits:3});
 function statusSelect(task) {
   return '<select class="status-select '+statusTone(task.status)+'" data-status-task="'+e(task.id)+'" aria-label="Status of '+e(task.name)+'">'+
@@ -683,7 +696,7 @@ function taskTable(project, logs) {
       const logged = loggedCents(logs, task);
       return (versioned && task.group && task.group !== ordered[index-1]?.group ? versionRow(project, logs, task.group) : "")+'<tr class="click-row" data-open-task="'+e(task.id)+'" tabindex="0" title="Open task details"><td><strong>'+e(task.name)+'</strong></td>'+
       '<td>'+e(task.owner||"—")+'</td><td>'+(task.due?formatDate(task.due):"—")+'</td><td>'+statusSelect(task)+
-      '</td><td class="total">'+hours(logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" value="'+taskBudget(task)+'" data-budget-task="'+e(task.id)+'" aria-label="Hour budget of '+e(task.name)+'"> '+budgetBadge(task,logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" value="'+taskMultiplier(task)+'" data-mult-task="'+e(task.id)+'" aria-label="Multiplier of '+e(task.name)+'"></td><td class="total"><strong>'+hours(finalCents(logged,task))+'</strong></td><td class="total"><input class="cell-input wide" type="number" min="0" max="1000000000" step="1000" inputmode="numeric" value="'+taskPrice(task)+'" data-price-task="'+e(task.id)+'" aria-label="Price per hour of '+e(task.name)+'"></td><td class="total"><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></td>'+(outsource ? '<td>'+paySelect(project, task)+'</td>' : '')+'</tr>';
+      '</td><td class="total">'+hours(logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" value="'+taskBudget(task)+'" data-budget-task="'+e(task.id)+'" aria-label="Hour budget of '+e(task.name)+'"> '+budgetBadge(task,logged)+'</td><td class="total">'+(task.charge != null ? '<span class="muted">fixed</span>' : '<input class="cell-input" type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" value="'+taskMultiplier(task)+'" data-mult-task="'+e(task.id)+'" aria-label="Multiplier of '+e(task.name)+'">')+'</td><td class="total"><strong>'+hours(finalCents(logged,task))+'</strong></td><td class="total"><input class="cell-input wide" type="number" min="0" max="1000000000" step="1000" inputmode="numeric" value="'+taskPrice(task)+'" data-price-task="'+e(task.id)+'" aria-label="Price per hour of '+e(task.name)+'"></td><td class="total"><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></td>'+(outsource ? '<td>'+paySelect(project, task)+'</td>' : '')+'</tr>';
     }).join(""):
     '<tr><td colspan="11" class="empty">No tasks yet. Use the + Task button to add one.</td></tr>')+
     (project.tasks.length ? '<tr class="total-row"><th scope="row" colspan="4">Total</th><td class="total">'+hours(sum(project.tasks.map(task=>loggedCents(logs,task))))+'</td><td></td><td></td><td class="total">'+
@@ -712,7 +725,7 @@ function taskPageHtml(project, task) {
     '<div class="metrics">'+metric("Status",statusLabel(task.status))+metric("Hours logged",hours(logged))+metric("Final hours",hours(final))+metric("Due",task.due ? formatDate(task.due) : "—")+metric("Cost",taskPrice(task) ? money(costOf(final,task)) : "—")+'</div>'+
     '<div class="tp-grid"><section class="panel"><div class="section-head"><h2>This project\'s numbers for the task</h2></div><p class="muted">Price and hours here belong to this task of this project only. Changes save when you leave the box.</p><div class="tp-fields">'+
     '<label class="field">Status'+statusSelect(task)+'</label>'+
-    num("Hour budget (0 = none)","data-budget-task",taskBudget(task))+num("Multiplier (final hours = logged × multiplier)","data-mult-task",taskMultiplier(task))+num("Price per hour (VND)","data-price-task",task.price ?? 0,'step="1000"')+
+    num("Hour budget (0 = none)","data-budget-task",taskBudget(task))+(task.charge != null ? "" : num("Multiplier (final hours = logged × multiplier)","data-mult-task",taskMultiplier(task)))+num("Price per hour (VND)","data-price-task",task.price ?? 0,'step="1000"')+
     '</div><dl class="tp-dl"><dt>Owner</dt><dd>'+e(task.owner||"—")+'</dd><dt>Start</dt><dd>'+(task.start?formatDate(task.start):"—")+'</dd><dt>Due</dt><dd>'+(task.due?formatDate(task.due):"—")+'</dd><dt>Progress</dt><dd>'+taskProgress(task)+'%</dd><dt>Used / budget</dt><dd>'+(budgetBadge(task,logged)||"No budget")+'</dd></dl></section>'+
     '<section class="panel"><div class="section-head"><h2>Documents &amp; links</h2></div><p class="muted">When a document is done, paste where it is saved (a folder path on your drive or a link) so you can find it fast later.</p>'+
     '<ul class="doc-list">'+(docs.length ? docs.map(doc => docRow(task, doc)).join("") : '<li class="empty">No document saved for this task yet.</li>')+'</ul>'+
@@ -847,8 +860,8 @@ function monthMoney(scope) {
   const months = new Map(), owners = new Set();
   for (const project of scope.filter(item => item.team === "Outsource").sort((a,b) => String(a.code).localeCompare(String(b.code), undefined, {numeric:true}))) {
     for (const task of project.tasks) {
-      for (const entry of workLog(new Set([task.id]))) {
-        const money = costOf(finalCents(entry.value, task), task);
+      for (const entry of moneyEntries(task)) {
+        const money = entry.cost;
         const key = entry.date.slice(0,7);
         const row = months.get(key) || {paid:0, unpaid:0, owner:{}, projects:new Set()};
         row.projects.add(project.name);
@@ -913,8 +926,8 @@ function outsourceChart(scope) {
   for (const project of scope.filter(item => item.team === "Outsource")) {
     for (const task of project.tasks) {
       const paid = taskPaid(project, task);
-      for (const entry of workLog(new Set([task.id]))) {
-        const cost = costOf(finalCents(entry.value, task), task);
+      for (const entry of moneyEntries(task)) {
+        const cost = entry.cost;
         const key = entry.date.slice(0, chartBy === "day" ? 10 : chartBy === "month" ? 7 : 4);
         const bucket = buckets.get(key) || {paid:0, unpaid:0};
         bucket[paid ? "paid" : "unpaid"] += chartUnit === "money" ? cost : entry.value;
@@ -929,7 +942,7 @@ function outsourceChart(scope) {
   const max = Math.max(...rows.map(([,b]) => b.paid + b.unpaid)) || 1;
   const show = value => chartUnit === "money" ? money(value) : hours(value);
   const short = value => chartUnit === "money" ? (value / 1e6).toLocaleString("en-US", {maximumFractionDigits:1})+"M" : (value / 100).toLocaleString("en-US", {maximumFractionDigits:1})+"h";
-  const label = key => key.length === 10 ? key.slice(8)+"/"+key.slice(5,7) : key.length === 7 ? key.slice(5)+"/"+key.slice(0,4) : key;
+  const label = key => !key ? "No date" : key.length === 10 ? key.slice(8)+"/"+key.slice(5,7) : key.length === 7 ? key.slice(5)+"/"+key.slice(0,4) : key;
   const pick = (action, current, list) => list.map(([value, text]) => button(text, action, current === value ? "primary" : "soft", 'data-value="'+value+'" aria-pressed="'+(current === value)+'"')).join("");
   const part = (value, color) => value ? '<span style="display:block;height:'+(value / max * 180)+'px;background:'+color+'"></span>' : "";
   return '<section class="panel summary-panel"><div class="section-head"><h2>Outsource total · '+money(paidAll+unpaidAll)+'</h2><div class="actions">'+
@@ -950,7 +963,7 @@ function monthSection(scope) {
     owner:Object.fromEntries(owners.map(name => [name, sum(rows.map(([,row]) => row.owner[name] || 0))]))};
   return '<section class="panel summary-panel"><div class="section-head"><h2>Outsource by month</h2></div>'+
     '<div class="table-scroll"><table><thead><tr><th>Month</th><th>Projects</th><th>Paid</th><th>Not paid</th>'+owners.map(name => '<th>Not paid · '+e(name)+'</th>').join("")+'<th>Total</th></tr></thead><tbody>'+
-    rows.map(([key,row]) => '<tr><td>'+key.slice(5)+'/'+key.slice(0,4)+'</td><td>'+e([...row.projects].join(", "))+'</td>'+cells(row)+'</tr>').join("")+
+    rows.map(([key,row]) => '<tr><td>'+(key ? key.slice(5)+'/'+key.slice(0,4) : 'No date')+'</td><td>'+e([...row.projects].join(", "))+'</td>'+cells(row)+'</tr>').join("")+
     '<tr><td><strong>Total</strong></td><td></td>'+cells(all)+'</tr></tbody></table></div></section>';
 }
 function summaryHtml() {
@@ -1065,7 +1078,7 @@ function workbookFor(project, tasks) {
     [B("Exported"), formatDate(today())], [],
     ["Task","Owner","Due","Status","Hours logged","Multiplier","Final hours","Price / h (VND)","Cost (VND)"].map(B),
     ...rows.map((item, i) => [item.task.name, item.task.owner || "", item.task.due ? formatDate(item.task.due) : "", statusLabel(item.task.status),
-      {v:item.logged/100, s:2}, {v:item.multiplier, s:2}, {f:"E"+(first+i)+"*F"+(first+i), v:item.final/100, s:2}, {v:item.price, s:0}, {f:"G"+(first+i)+"*H"+(first+i), v:item.cost, s:2}]),
+      {v:item.logged/100, s:2}, item.task.charge != null ? "" : {v:item.multiplier, s:2}, item.task.charge != null ? {v:item.final/100, s:2} : {f:"E"+(first+i)+"*F"+(first+i), v:item.final/100, s:2}, {v:item.price, s:0}, {f:"G"+(first+i)+"*H"+(first+i), v:item.cost, s:2}]),
     ...(rows.length ? [[B("Total"),"","","", {f:"SUM(E"+first+":E"+last+")", v:sum(rows.map(item=>item.logged))/100, s:3}, "", {f:"SUM(G"+first+":G"+last+")", v:sum(rows.map(item=>item.final))/100, s:3}, "", {f:"SUM(I"+first+":I"+last+")", v:sum(rows.map(item=>item.cost)), s:3}]] : [])
   ];
   const log = [["Date","Task","Type","Hours","Note"].map(B), ...[...logs].reverse().map(entry => [formatDate(entry.date), entry.task.name, entry.kind === "ot" ? "OT" : "Regular", {v:entry.value/100, s:2}, entry.note ? {v:entry.note, s:4} : ""])];
@@ -1550,6 +1563,7 @@ function editTaskForm(task, opener) {
     field("Due date","due",task?.due,'type="date"')+
     field("Hour budget (0 = none)","budget",task ? taskBudget(task) : DEFAULT_BUDGET,'type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" required')+
     field("Price per hour (VND)","price",task?.price ?? 0,'type="number" min="0" max="1000000000" step="1000" inputmode="numeric"')+
+    (task?.charge != null ? field("Charge hours (blank = logged hours × multiplier)","charge",task.charge,'type="number" min="0" max="100000" step="any" inputmode="decimal"') : "")+
     field("Multiplier (final hours = logged hours × multiplier)","multiplier",task?.multiplier ?? 1,'type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" required')+
     '<label class="field">Status<select name="status"><option value="">Not updated</option>'+
     STATUSES.map(status=>'<option value="'+e(status)+'"'+(status===task?.status?" selected":"")+'>'+e(statusLabel(status))+'</option>').join("")+'</select></label>'+
@@ -2070,6 +2084,12 @@ document.addEventListener("submit", event => {
       } else if (!task.group) task.name = base;
       if (!price) task.price = VERSION_PRICES[base] || priceFor(base);
       if (index<0) { for (const item of project.tasks) item.paid ??= project.paid; task.paid = ""; project.paid = ""; project.paidDate = ""; }
+    }
+    if (index>=0 && project.tasks[index].charge != null) {
+      const typed = String(fields.get("charge") ?? "").trim().replace(",","."), value = Number(typed);
+      if (typed && !(value >= 0 && value <= 100000)) throw new Error("Enter charge hours from 0.");
+      if (typed) task.charge = value;
+      if (project.tasks[index].chargeDate) task.chargeDate = project.tasks[index].chargeDate;
     }
     if (index>=0) task.after = project.tasks[index].after ?? [];
     if (index>=0 && project.tasks[index].paid !== undefined) task.paid = project.tasks[index].paid;
