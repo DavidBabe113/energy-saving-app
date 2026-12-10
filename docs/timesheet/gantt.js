@@ -22,11 +22,14 @@ function endAfter(start, days) {
   for (let left = days - 1; left > 0; left--) date = nextWorkday(addDays(date, 1));
   return date;
 }
+// Working days between two ISO dates, both included (Monday to Friday). Closed form, so long ranges cost nothing.
+const dayNumber = date => { const [y, m, d] = date.split("-").map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 86400000); };
 function workdays(start, end) {
   if (!start || !end || end < start) return 0;
-  let count = 0;
-  for (let date = start, guard = 0; date <= end && guard < 4000; date = addDays(date, 1), guard++) if (!isWeekend(date)) count++;
-  return count;
+  const a = dayNumber(start), b = dayNumber(end), span = b - a + 1;
+  let count = Math.floor(span / 7) * 5;
+  for (let day = a + Math.floor(span / 7) * 7; day <= b; day++) { const weekday = (day + 4) % 7; if (weekday !== 0 && weekday !== 6) count++; }   // day 0 = Thursday
+  return Math.min(count, 4000);
 }
 const taskStart = task => task.start || task.due || "";
 const taskEnd = task => task.due || task.start || "";
@@ -145,7 +148,8 @@ function ganttRows(projects) {
       if (!colors.has(node.key)) colors.set(node.key, GX_COLORS[colors.size % GX_COLORS.length]);
       node.children.push({task, color:colors.get(node.key)});
     }
-    const leaves = node => node.task ? [node.task] : node.children.flatMap(leaves);
+    const leafCache = new Map();
+    const leaves = node => node.task ? [node.task] : (leafCache.get(node) ?? (leafCache.set(node, node.children.flatMap(leaves)), leafCache.get(node)));
     const walk = (node, level, hide = false) => {
       if (node.task) { rows.push({kind:"task", level, hide:hide || (!ganttShowDone && taskDone(node.task)), project, task:node.task, color:node.color, name:node.task.name, start:taskStart(node.task), end:taskEnd(node.task), days:taskDays(node.task), progress:taskProgress(node.task)}); return; }
       const inside = leaves(node);
