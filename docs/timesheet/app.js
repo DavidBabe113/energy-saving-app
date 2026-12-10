@@ -827,6 +827,11 @@ function monthMoney(scope) {
   }
   return {rows:[...months.entries()].sort(([a],[b]) => a.localeCompare(b)), owners:[...owners].sort()};
 }
+function unpaidMetric(scope) {
+  const {rows, owners} = monthMoney(scope);
+  const lines = owners.map(name => '<small style="display:flex;justify-content:space-between;gap:12px">'+e(name)+' <b>'+money(sum(rows.map(([,row]) => row.owner[name] || 0)))+'</b></small>').join("");
+  return '<div class="metric" style="display:grid;align-content:start"><span>Not paid yet</span><strong>'+money(sum(rows.map(([,row]) => row.unpaid)))+'</strong>'+lines+'</div>';
+}
 function monthSection(scope) {
   const {rows, owners} = monthMoney(scope);
   if (!rows.length) return "";
@@ -856,8 +861,8 @@ function summaryHtml() {
       [...TEAMS.map(team => [team, teamLabel(team)]),["","All"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select>'+exportMenu('',"summary-xlsx","summary-pdf")+'</div></header>'+
     lateAlert(stats, late, soon)+
     '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2>'+button(summaryGantt ? "Hide chart" : "Show chart", "summary-gantt", "soft")+'</div>'+(summaryGantt ? ganttView(scope) : "")+'</section>'+
-    '<div class="metrics '+(summaryTeam==="Outsource"?"five":"four")+'">'+metric("Hours logged",hours(totalHours))+metric("Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
-    metric("Late tasks",late.length)+metric("Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?metric("Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task))))))):"")+'</div>'+
+    '<div class="metrics '+(summaryTeam==="Outsource"?"five outsource":"four")+'">'+metric("Hours logged",hours(totalHours))+metric("Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
+    metric("Late tasks",late.length)+metric("Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?metric("Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task))))))):"")+(summaryTeam==="Outsource"?unpaidMetric(scope):"")+'</div>'+
     monthSection(scope)+
     calendarSection(scope)+
     '<section class="panel summary-panel"><div class="section-head"><h2>Schedule &amp; progress</h2></div>'+

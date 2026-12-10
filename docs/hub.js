@@ -67,15 +67,14 @@ const Hub = (() => {
     // Outsource: xếp theo mã (số thứ tự); khoản chưa thu chia theo owner
     if (team === 'Outsource') shown.sort((a, b) => String(a.ts?.code || '~').localeCompare(String(b.ts?.code || '~'), undefined, { numeric: true }));
     const due = byOwner(shown.filter(r => r.ts && !r.ts.paid));
-    const owed = team === 'Outsource' && due.length ? `<div class="card owed"><span>Not paid yet by owner</span>${due.map(o => `<button type="button" data-owner="${esc(o.name)}">${esc(o.name)} <b>${num(o.total, 0)} ₫</b></button>`).join('')}</div>` : '';
+    const owed = `<div class="card owed"><span>Not paid yet</span><b>${num(total(r => r.ts && !r.ts.paid ? r.ts.cost : 0), 0)} ₫</b>${due.map(o => `<button type="button" data-owner="${esc(o.name)}">${esc(o.name)} <b>${num(o.total, 0)} ₫</b></button>`).join('')}</div>`;
     $('#hubTotals').innerHTML = card('Projects', shown.length)
       + card('Final hours', num(total(r => r.ts?.finalHours), 2) + ' h')
       + card('Tasks done', `${total(r => r.ts?.done)} / ${total(r => r.ts?.count)}`)
-      + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫') + card('Not paid yet', num(total(r => r.ts && !r.ts.paid ? r.ts.cost : 0), 0) + ' ₫') : '')
+      + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫') + owed : '')
       + card('Overdue tasks', total(r => r.ts?.late))
       + card('With energy calculation', shown.filter(r => r.energy.length).length)
-      + card('With scorecard', shown.filter(r => r.sc).length)
-      + owed;
+      + card('With scorecard', shown.filter(r => r.sc).length);
     const open = unpaid().length;
     $('#hubPay').hidden = team !== 'Outsource';
     $('#hubPay').textContent = 'Payment status' + (open ? ` (${open} unpaid)` : '');
