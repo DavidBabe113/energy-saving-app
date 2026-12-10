@@ -27,8 +27,8 @@
   #acct h3{margin:0;font-size:15px}
   #acct .em{color:var(--muted,#9aa0a6);word-break:break-all}
   #acct button{padding:10px;border-radius:10px;border:1px solid var(--line,#333);background:var(--field,#27272b);color:inherit;font:700 14px system-ui;cursor:pointer;text-align:left}
-  #acct button.danger{color:#ff6b6b}
-  @media (max-width:760px){#gear{position:absolute;right:62px;bottom:calc(10px + env(safe-area-inset-bottom));width:44px;height:44px;z-index:40;background:var(--bg)}#acct{left:auto;right:10px;bottom:calc(66px + env(safe-area-inset-bottom))}.side nav{padding-right:116px!important}}`;
+  #theme{display:none!important}
+  @media (max-width:760px){#gear{position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:44px;height:44px;z-index:40;background:var(--bg)}#acct{left:auto;right:10px;bottom:calc(66px + env(safe-area-inset-bottom))}.side nav{padding-right:62px!important}}`;
   document.head.appendChild(style);
 
   const gate = document.createElement('div');
@@ -93,33 +93,17 @@
       gear.id = 'gear'; gear.type = 'button'; gear.title = 'Settings'; gear.setAttribute('aria-label', 'Settings'); gear.textContent = '⚙';
       foot.appendChild(gear);
       panel = document.createElement('div'); panel.id = 'acct'; panel.hidden = true;
-      panel.innerHTML = '<h3>Settings</h3><div class="em" id="acctEmail"></div><div id="acctState"></div><button type="button" id="gOut">Sign out</button><button type="button" id="gWipe" class="danger">Clear data</button>';
+      panel.innerHTML = '<h3>Settings</h3><div class="em" id="acctEmail"></div><div id="acctState"></div><button type="button" id="gTheme"></button><button type="button" id="gOut">Sign out</button>';
       document.body.appendChild(panel);
       gear.onclick = ev => { ev.stopPropagation(); panel.hidden = !panel.hidden; };
-      document.addEventListener('click', ev => { if (!panel.hidden && !panel.contains(ev.target)) panel.hidden = true; });
+      document.addEventListener('click', ev => { if (!panel.hidden && ev.target.id !== 'theme' && !panel.contains(ev.target)) panel.hidden = true; });
       $('gOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
-      $('gWipe').onclick = wipe;
+      const mode = () => { $('gTheme').textContent = (document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'); };
+      mode();
+      $('gTheme').onclick = () => { document.getElementById('theme').click(); setTimeout(mode, 50); };
     }
     $('acctEmail').textContent = user ? user.email : '';
     $('acctState').textContent = text;
-  }
-  // Clear data: saves a backup file first, then empties this browser and the signed-in user's cloud copy.
-  async function wipe() {
-    if (!confirm('Clear ALL project data on this device and in your cloud copy? A backup file will be downloaded first.')) return;
-    busy = true;
-    try {
-      const snap = await snapshot();
-      const blob = new Blob([JSON.stringify(snap)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = 'gv-backup-before-clear-' + new Date().toISOString().slice(0, 10) + '.json';
-      document.body.appendChild(a); a.click(); a.remove();
-      document.querySelectorAll('iframe').forEach(f => f.remove());     // so no app writes its old data back
-      const { error } = await sb.from(TABLE).delete().eq('user_id', user.id);
-      if (error) throw error;
-      Object.keys(localStorage).filter(k => !SKIP.test(k) || /^gvsync/.test(k)).forEach(k => localStorage.removeItem(k));
-      try { const db = await idb(); await new Promise(r => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').clear(); tx.oncomplete = r; tx.onerror = r; }); db.close(); } catch { /* nothing stored */ }
-      location.reload();
-    } catch (err) { busy = false; note('Clear failed: ' + (err.message || err)); }
   }
   async function pull() {
     const { data, error } = await sb.from(TABLE).select('key,value,updated_at');
