@@ -814,8 +814,8 @@ function monthMoney(scope) {
       for (const entry of workLog(new Set([task.id]))) {
         const money = costOf(finalCents(entry.value, task), task);
         const key = entry.date.slice(0,7);
-        const row = months.get(key) || {paid:0, unpaid:0, owner:{}, projects:new Set()};
-        row.projects.add(project.code);
+        const row = months.get(key) || {paid:0, unpaid:0, owner:{}, projects:new Map()};
+        (row.projects.get(project.name) || row.projects.set(project.name, new Set()).get(project.name)).add(task.group || "");
         if (taskPaid(project, task)) row.paid += money;
         else {
           const name = (task.owner || "").trim() || "No owner";
@@ -857,7 +857,7 @@ function monthSection(scope) {
     owner:Object.fromEntries(owners.map(name => [name, sum(rows.map(([,row]) => row.owner[name] || 0))]))};
   return '<section class="panel summary-panel"><div class="section-head"><h2>Outsource by month</h2></div>'+
     '<div class="table-scroll"><table><thead><tr><th>Month</th><th>Projects</th><th>Paid</th><th>Not paid</th>'+owners.map(name => '<th>Not paid · '+e(name)+'</th>').join("")+'<th>Total</th></tr></thead><tbody>'+
-    rows.map(([key,row]) => '<tr><td>'+key.slice(5)+'/'+key.slice(0,4)+'</td><td>'+e([...row.projects].sort().join(", "))+'</td>'+cells(row)+'</tr>').join("")+
+    rows.map(([key,row]) => '<tr><td>'+key.slice(5)+'/'+key.slice(0,4)+'</td><td>'+e([...row.projects].map(([name, groups]) => { const list = [...groups].filter(Boolean).sort(); return name + (list.length ? " (" + list.join(", ") + ")" : ""); }).join(", "))+'</td>'+cells(row)+'</tr>').join("")+
     '<tr><td><strong>Total</strong></td><td></td>'+cells(all)+'</tr></tbody></table></div></section>';
 }
 function summaryHtml() {
@@ -877,8 +877,8 @@ function summaryHtml() {
       [...TEAMS.map(team => [team, teamLabel(team)]),["","All"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select>'+exportMenu('',"summary-xlsx","summary-pdf")+'</div></header>'+
     lateAlert(stats, late, soon)+
     '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2>'+button(summaryGantt ? "Hide chart" : "Show chart", "summary-gantt", "soft")+'</div>'+(summaryGantt ? ganttView(scope) : "")+'</section>'+
-    '<div class="metrics '+(summaryTeam==="Outsource"?"five outsource":"four")+'">'+drillMetric("hours","Hours logged",hours(totalHours))+drillMetric("tasks","Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
-    drillMetric("late","Late tasks",late.length)+drillMetric("soon","Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?drillMetric("cost","Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task)))))))+drillMetric("unpaid","Not paid yet",money(sum(monthMoney(scope).rows.map(([,row]) => row.unpaid)))):"")+'</div>'+
+    '<div class="metrics '+(summaryTeam==="Outsource"?"five":"four")+'">'+drillMetric("hours","Hours logged",hours(totalHours))+drillMetric("tasks","Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
+    drillMetric("late","Late tasks",late.length)+drillMetric("soon","Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?drillMetric("cost","Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task))))))):"")+'</div>'+
     monthSection(scope)+
     calendarSection(scope)+
     '<section class="panel summary-panel"><div class="section-head"><h2>Schedule &amp; progress</h2></div>'+
