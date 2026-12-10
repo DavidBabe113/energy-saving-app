@@ -18,7 +18,9 @@
     list: () => state.projects.map(p => {
       const s = projectStats(p);
       const money = costTotals(p, s.logs);
-      return { id: p.id, name: p.name, code: p.code, type: typeLabel(p.type) + (p.rating ? ' · ' + p.rating : ''), team: p.team || 'GreenViet', deadline: p.deadline || '', done: s.done, count: s.count, late: s.late, hours: s.total / 100, finalHours: money.final / 100, cost: money.cost, paid: p.paid === 'paid', paidDate: p.paidDate || '' };
+      const owners = {};   // tiền chia theo owner của từng task
+      for (const t of p.tasks) { const o = (t.owner || '').trim() || 'No owner'; owners[o] = (owners[o] || 0) + costOf(finalCents(loggedCents(s.logs, t), t), t); }
+      return { id: p.id, name: p.name, code: p.code, type: typeLabel(p.type) + (p.rating ? ' · ' + p.rating : ''), team: p.team || 'GreenViet', deadline: p.deadline || '', done: s.done, count: s.count, late: s.late, hours: s.total / 100, finalHours: money.final / 100, cost: money.cost, owners, paid: p.paid === 'paid', paidDate: p.paidDate || '' };
     }),
     add({ name, code, type, team, rating }) {
       const id = newId();

@@ -12,6 +12,15 @@ const Hub = (() => {
   const noOm = { reports: [], scorecards: [] };
   const teamOf = r => r.ts?.team || 'GreenViet';
   const unpaid = () => rows.filter(r => teamOf(r) === 'Outsource' && r.ts && !r.ts.paid);
+  // gom các dự án chưa thu theo owner của task
+  const byOwner = list => {
+    const map = new Map();
+    list.forEach(r => Object.entries(r.ts.owners || {}).forEach(([name, cost]) => {
+      const g = map.get(name) || { name, total: 0, items: [] };
+      g.total += cost; g.items.push({ r, cost }); map.set(name, g);
+    }));
+    return [...map.values()].sort((a, b) => b.total - a.total);
+  };
   const statusOf = t => !t ? ['-', ''] : !t.count ? ['No tasks', ''] : t.done === t.count ? ['Done', 'ok'] : t.late ? ['Late', 'bad'] : t.done || t.hours ? ['In progress', 'doing'] : ['Not started', ''];
 
   let auditBridge = null;
@@ -55,13 +64,18 @@ const Hub = (() => {
     shownRows = shown;
     const total = f => shown.reduce((s, r) => s + (f(r) || 0), 0);
     const card = (label, value) => `<div class="card"><span>${label}</span><b>${value}</b></div>`;
+    // Outsource: xếp theo mã (số thứ tự); khoản chưa thu chia theo owner
+    if (team === 'Outsource') shown.sort((a, b) => String(a.ts?.code || '~').localeCompare(String(b.ts?.code || '~'), undefined, { numeric: true }));
+    const due = byOwner(shown.filter(r => r.ts && !r.ts.paid));
+    const owed = team === 'Outsource' && due.length ? `<div class="card owed"><span>Not paid yet by owner</span>${due.map(o => `<button type="button" data-owner="${esc(o.name)}">${esc(o.name)} <b>${num(o.total, 0)} ₫</b></button>`).join('')}</div>` : '';
     $('#hubTotals').innerHTML = card('Projects', shown.length)
       + card('Final hours', num(total(r => r.ts?.finalHours), 2) + ' h')
       + card('Tasks done', `${total(r => r.ts?.done)} / ${total(r => r.ts?.count)}`)
       + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫') + card('Not paid yet', num(total(r => r.ts && !r.ts.paid ? r.ts.cost : 0), 0) + ' ₫') : '')
       + card('Overdue tasks', total(r => r.ts?.late))
       + card('With energy calculation', shown.filter(r => r.energy.length).length)
-      + card('With scorecard', shown.filter(r => r.sc).length);
+      + card('With scorecard', shown.filter(r => r.sc).length)
+      + owed;
     const open = unpaid().length;
     $('#hubPay').hidden = team !== 'Outsource';
     $('#hubPay').textContent = 'Payment status' + (open ? ` (${open} unpaid)` : '');
@@ -204,19 +218,22 @@ const Hub = (() => {
       if (format === 'pdf') show('projects');
     };
     // nút Payment status: danh sách dự án Outsource chưa thanh toán để tick nhanh
-    $('#hubPay').addEventListener('click', () => {
-      const list = unpaid();
-      $('#payList').innerHTML = list.length
-        ? list.map(r => `<label><input type="checkbox" value="${esc(r.ts.id)}"> ${esc(r.name || '(untitled)')}<small>${num(r.ts.cost, 0)} ₫</small></label>`).join('')
+    const openPay = owner => {
+      const groups = byOwner(unpaid());
+      $('#payList').innerHTML = groups.length
+        ? groups.map(g => `<details${!owner || g.name === owner ? ' open' : ''}><summary>${esc(g.name)} · ${g.items.length} project(s) · <b>${num(g.total, 0)} ₫</b></summary>`
+          + g.items.map(({ r, cost }) => `<label><input type="checkbox" value="${esc(r.ts.id)}"> ${esc(r.ts.code || '')} ${esc(r.name || '(untitled)')}<small>${num(cost, 0)} ₫</small></label>`).join('') + '</details>').join('')
         : '<p class="empty">Every Outsource project is paid.</p>';
       $('#payAll').checked = false;
-      $('#payAll').disabled = $('#payGo').disabled = !list.length;
+      $('#payAll').disabled = $('#payGo').disabled = !groups.length;
       $('#payDialog').showModal();
-    });
+    };
+    $('#hubPay').addEventListener('click', () => openPay());
+    $('#hubTotals').addEventListener('click', event => { const b = event.target.closest('button[data-owner]'); if (b) openPay(b.dataset.owner); });
     $('#payAll').addEventListener('change', event => $('#payList').querySelectorAll('input').forEach(box => { box.checked = event.target.checked; }));
     $('#payDialog form').addEventListener('submit', async event => {
       if (event.submitter?.value !== 'ok') return;
-      const ids = [...$('#payList').querySelectorAll('input:checked')].map(box => box.value);
+      const ids = [...new Set([...$('#payList').querySelectorAll('input:checked')].map(box => box.value))];
       const ts = await tool('timesheet');
       ids.forEach(id => ts.setPaid(id, true));
       if (ids.length) message(`${ids.length} project(s) marked as paid.`);

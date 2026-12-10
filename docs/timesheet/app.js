@@ -806,6 +806,39 @@ function lateAlert(stats, late, soon = []) {
   const soonBox = soon.length ? '<span class="la-box soon" title="'+e(list(soon))+'">⏰ '+(soonProjects.length ? soonProjects.length+' project'+(soonProjects.length === 1 ? "" : "s")+' · ' : "")+soon.length+' task'+(soon.length === 1 ? "" : "s")+' due within '+SOON_DAYS+' days'+soonProjects.slice(0, 3).map(project => chip(project, "soon")).join("")+'</span>' : "";
   return '<div class="late-alert" role="alert">'+lateBox+soonBox+'</div>';
 }
+// Tiền Outsource theo tháng ghi giờ: đã thu, chưa thu, và chưa thu của từng owner
+function monthMoney(scope) {
+  const months = new Map(), owners = new Set();
+  for (const project of scope.filter(item => item.team === "Outsource")) {
+    for (const task of project.tasks) {
+      for (const entry of workLog(new Set([task.id]))) {
+        const money = costOf(finalCents(entry.value, task), task);
+        const key = entry.date.slice(0,7);
+        const row = months.get(key) || {paid:0, unpaid:0, owner:{}, projects:new Set()};
+        row.projects.add(project.code);
+        if (project.paid === "paid") row.paid += money;
+        else {
+          const name = (task.owner || "").trim() || "No owner";
+          row.unpaid += money; row.owner[name] = (row.owner[name] || 0) + money; owners.add(name);
+        }
+        months.set(key, row);
+      }
+    }
+  }
+  return {rows:[...months.entries()].sort(([a],[b]) => a.localeCompare(b)), owners:[...owners].sort()};
+}
+function monthSection(scope) {
+  const {rows, owners} = monthMoney(scope);
+  if (!rows.length) return "";
+  const cells = row => '<td class="total">'+money(row.paid)+'</td><td class="total">'+money(row.unpaid)+'</td>'+
+    owners.map(name => '<td class="total">'+(row.owner[name] ? money(row.owner[name]) : "—")+'</td>').join("")+'<td class="total"><strong>'+money(row.paid+row.unpaid)+'</strong></td>';
+  const all = {paid:sum(rows.map(([,row]) => row.paid)), unpaid:sum(rows.map(([,row]) => row.unpaid)),
+    owner:Object.fromEntries(owners.map(name => [name, sum(rows.map(([,row]) => row.owner[name] || 0))]))};
+  return '<section class="panel summary-panel"><div class="section-head"><h2>Outsource by month</h2></div>'+
+    '<div class="table-scroll"><table><thead><tr><th>Month</th><th>Projects</th><th>Paid</th><th>Not paid</th>'+owners.map(name => '<th>Not paid · '+e(name)+'</th>').join("")+'<th>Total</th></tr></thead><tbody>'+
+    rows.map(([key,row]) => '<tr><td>'+key.slice(5)+'/'+key.slice(0,4)+'</td><td>'+e([...row.projects].sort().join(", "))+'</td>'+cells(row)+'</tr>').join("")+
+    '<tr><td><strong>Total</strong></td><td></td>'+cells(all)+'</tr></tbody></table></div></section>';
+}
 function summaryHtml() {
   const scope = summaryTeam ? state.projects.filter(project => (project.team || "GreenViet") === summaryTeam) : state.projects;
   const ids = summaryTeam ? new Set(scope.flatMap(project => project.tasks.map(task => task.id))) : null;
@@ -825,6 +858,7 @@ function summaryHtml() {
     '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2>'+button(summaryGantt ? "Hide chart" : "Show chart", "summary-gantt", "soft")+'</div>'+(summaryGantt ? ganttView(scope) : "")+'</section>'+
     '<div class="metrics '+(summaryTeam==="Outsource"?"five":"four")+'">'+metric("Hours logged",hours(totalHours))+metric("Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
     metric("Late tasks",late.length)+metric("Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?metric("Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task))))))):"")+'</div>'+
+    monthSection(scope)+
     calendarSection(scope)+
     '<section class="panel summary-panel"><div class="section-head"><h2>Schedule &amp; progress</h2></div>'+
     '<p class="muted rule">Late: a task past its due date and not Done. At risk: a task due within '+SOON_DAYS+' days and not Done. On track: due dates set and none late or close. Completed: every task is Done.</p>'+
