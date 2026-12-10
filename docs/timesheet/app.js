@@ -844,6 +844,25 @@ function monthMoney(scope) {
 }
 const drillMetric = (what, label, value) => '<button type="button" class="panel metric" style="font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%" data-action="metric-detail" data-metric="'+what+'"><span>'+e(label)+'</span><strong>'+value+'</strong></button>';
 // bấm vào ô số liệu ở Summary: liệt kê dự án đứng sau con số đó
+// Outsource cost: đã thu / chưa thu, rồi từng dự án chia theo đợt
+function costDetailDialog(scope, opener) {
+  const index = scope.map(project => ({project, logs:projectStats(project).logs}));
+  const amount = (logs, tasks) => sum(tasks.map(task => costOf(finalCents(loggedCents(logs,task),task),task)));
+  let all = 0, unpaid = 0;
+  const body = index.map(({project, logs}) => {
+    const total = amount(logs, project.tasks);
+    if (!total) return "";
+    all += total; unpaid += unpaidCost(project, logs);
+    const groups = [...new Set(project.tasks.map(task => task.group || ""))].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+    return '<tr><td>'+button(project.code+" · "+project.name,"select-project","row-link",'data-id="'+e(project.id)+'"')+'</td><td></td><td class="total"><strong>'+money(total)+'</strong></td></tr>'+
+      groups.map(group => {
+        const list = project.tasks.filter(task => (task.group || "") === group), cost = amount(logs, list);
+        const paid = list.every(task => taskPaid(project, task));
+        return cost ? '<tr><td style="padding-left:28px">'+e(group)+'</td><td>'+badge(paid ? "Paid" : "Unpaid", paid ? "green" : "amber")+'</td><td class="total">'+money(cost)+'</td></tr>' : "";
+      }).join("");
+  }).join("");
+  openDialog("Outsource cost · "+money(all), '<p><strong>Paid '+money(all-unpaid)+'</strong> · <strong>Not paid '+money(unpaid)+'</strong></p><div class="table-scroll"><table><tbody>'+body+'</tbody></table></div>', opener);
+}
 function metricDetail(what, opener) {
   const scope = summaryTeam ? state.projects.filter(project => (project.team || "GreenViet") === summaryTeam) : state.projects;
   const cost = (project, logs) => sum(project.tasks.map(task => costOf(finalCents(loggedCents(logs,task),task),task)));
@@ -857,6 +876,7 @@ function metricDetail(what, opener) {
     unpaid:["Not paid yet", (p,s) => unpaidCost(p,s.logs), (p,s) => money(unpaidCost(p,s.logs))]
   }[what];
   if (!spec) return;
+  if (what === "cost") { costDetailDialog(scope, opener); return; }
   const [title, amount, show] = spec;
   const list = scope.map(project => ({project, stats:projectStats(project)})).filter(item => amount(item.project, item.stats));
   openDialog(title+" · "+list.length+" project(s)", list.length ? '<div class="table-scroll"><table><tbody>'+

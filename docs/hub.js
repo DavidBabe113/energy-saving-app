@@ -234,10 +234,25 @@ const Hub = (() => {
       energy: ['With energy calculation', r => r.energy.length > 0, r => r.energy[0].revision || ''],
       sc: ['With scorecard', r => r.sc, r => r.sc.points + ' pts']
     };
+    // Outsource cost: tổng đã thu / chưa thu, rồi từng dự án chia theo đợt
+    const costDetail = () => {
+      const list = shownRows.filter(r => r.ts?.cost > 0);
+      const money = v => num(v, 0) + ' ₫';
+      const unpaidAll = list.reduce((n, r) => n + r.ts.unpaid, 0), all = list.reduce((n, r) => n + r.ts.cost, 0);
+      $('#cardTitle').textContent = `Outsource cost · ${money(all)}`;
+      $('#cardList').innerHTML = `<div class="payline sum"><span>Paid</span><b>${money(all - unpaidAll)}</b></div><div class="payline sum"><span>Not paid</span><b>${money(unpaidAll)}</b></div>`
+        + list.map(r => {
+          const versions = (r.ts.versions || []).filter(v => v.cost > 0);
+          return `<button type="button" data-row="${rows.indexOf(r)}"><span>${esc(r.ts.code || '')} ${esc(r.name)}</span><b>${money(r.ts.cost)}</b></button>`
+            + versions.map(v => `<div class="payline part"><span>${esc(v.group || '')}</span><b>${money(v.cost)}</b><span class="st ${v.paid ? 'ok' : 'doing'}">${v.paid ? 'Paid' : 'Unpaid'}</span></div>`).join('');
+        }).join('');
+      $('#cardDialog').showModal();
+    };
     $('#hubTotals').addEventListener('click', event => {
       const what = event.target.closest('[data-card]')?.dataset.card;
       if (!what) return;
       if (what === 'unpaid') { openPay(); return; }
+      if (what === 'cost') { costDetail(); return; }
       const [title, match, value] = CARDS[what];
       const list = shownRows.filter(match);
       $('#cardTitle').textContent = `${title} · ${list.length} project(s)`;
