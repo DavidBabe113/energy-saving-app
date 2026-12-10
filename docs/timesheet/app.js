@@ -1515,6 +1515,31 @@ function createProject(opener, project) {
 }
 // revision mới đứng trên, cũ ở dưới; việc không có revision ở cuối
 const newestFirst = tasks => tasks.some(task => /^Rev\d+$/.test(task.group || "")) ? [...tasks].sort((a,b) => (b.group || "").localeCompare(a.group || "", undefined, {numeric:true})) : tasks;
+// bấm vào việc trên Gantt: khung nhỏ sửa ngày và "Starts after"
+function ganttDialog(id, opener) {
+  const record = findTask(id); if (!record) return;
+  const {project, task} = record;
+  const choices = newestFirst(project.tasks).filter(item => item.id !== id && !dependsOn(project, item.id, id));
+  openDialog(task.name+" · "+project.name, '<form id="gantt-form" class="dialog-body" data-id="'+e(id)+'" style="padding:0">'+
+    field("Start date","start",task.start ?? "",'type="date"')+
+    field("End date","due",task.due ?? "",'type="date"')+
+    (choices.length ? '<fieldset class="field gx-after"><legend>Starts after</legend>'+choices.map(item => '<label><input type="checkbox" name="after" value="'+e(item.id)+'"'+(task.after?.includes(item.id)?" checked":"")+'> '+e(item.name)+'</label>').join("")+'</fieldset>' : "")+
+    '<div class="dialog-actions">'+button("Open task","gantt-open-task","text",'data-id="'+e(id)+'"')+button("Cancel","cancel")+'<button class="btn primary" type="submit">Save</button></div></form>', opener);
+}
+function saveGanttForm(id, fields) {
+  const start = String(fields.get("start") || ""), due = String(fields.get("due") || "");
+  if (start && due && start > due) { notify("Start date must be on or before the end date.", true); return; }
+  if (save(data => {
+    const project = data.projects.find(item => item.tasks.some(task => task.id === id));
+    const task = project?.tasks.find(item => item.id === id);
+    if (!task) throw new Error("Task not found.");
+    Object.assign(task, {start, due, after:fields.getAll("after")});
+    // chọn việc đi trước mà ngày bắt đầu sớm quá thì dời việc này ra sau
+    const need = earliestStart(project, task);
+    if (need && start && due && start < need && task.status !== "Hoàn thành") placeTask(task, need, taskDays(task));
+    pushSuccessors(project, id);
+  })) { modal.close(); redraw(); flashSaved(); }
+}
 function editTaskForm(task, opener) {
   const project = state.projects.find(item => item.id === projectId), outsource = project?.team === "Outsource";
   openDialog(task?"Edit task":"Add task",'<form id="task-form" class="dialog-body" data-id="'+e(task?.id||"")+'" style="padding:0">'+
@@ -1766,7 +1791,8 @@ document.addEventListener("click", event => {
     case "summary-gantt": summaryGantt = !summaryGantt; redraw(); break;
     case "gantt-export": exportGantt(control.dataset.format); break;
     case "gantt-full": setGanttFull(!ganttFull); break;
-    case "gantt-edit": { const record = findTask(id); if (record) { openProject(record.project.id); taskDetail = id; render(); window.scrollTo(0, 0); } break; }
+    case "gantt-edit": ganttDialog(id, control); break;
+    case "gantt-open-task": { modal.close(); const record = findTask(id); if (record) { openProject(record.project.id); taskDetail = id; render(); window.scrollTo(0, 0); } break; }
     case "gantt-plan": planDialogFromTemplate(state.projects.find(item => item.id === projectId), control); break;
     case "gantt-save-template": saveTemplateDialog(state.projects.find(item => item.id === projectId), control); break;
     case "gantt-save-template-confirm":
@@ -1934,7 +1960,7 @@ document.addEventListener("keydown", event => {
 });
 document.addEventListener("submit", event => {
   const form = event.target;
-  if (!["project-form","task-form","templates-form","import-form","plan-form","prices-form","schedule-form","jobtype-form","doc-form"].includes(form.id)) return;
+  if (!["project-form","task-form","templates-form","import-form","plan-form","prices-form","schedule-form","jobtype-form","doc-form","gantt-form"].includes(form.id)) return;
   event.preventDefault();
   const fields = new FormData(form);
   if (form.id==="schedule-form") {
@@ -1948,6 +1974,7 @@ document.addEventListener("submit", event => {
     })) { modal.close(); render(); notify("Schedule ready: "+result.added+" task(s) added, "+result.dated+" dated."); }
     return;
   }
+  if (form.id==="gantt-form") { saveGanttForm(form.dataset.id, fields); return; }
   if (form.id==="import-form") { commitImport(fields); return; }
   if (form.id==="prices-form") {
     const items = parseTaskList(fields.get("prices")).filter(item => item.price);
