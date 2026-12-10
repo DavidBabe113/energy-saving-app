@@ -16,3 +16,6 @@ html:root body::before{content:"";position:fixed;inset:0 0 auto 0;height:55vh;z-
 @media (prefers-reduced-motion:reduce){html:root body::before{animation:none}}
 html:root input,html:root select,html:root textarea{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 html:root input:focus,html:root select:focus,html:root textarea:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+
+/* performance: no endless animations (they repaint a large blurred layer 60 times a second) */
+*, *::before, *::after { animation-iteration-count:1 !important; animation-duration:.01s !important; }

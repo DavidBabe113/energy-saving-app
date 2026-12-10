@@ -63,7 +63,7 @@
     @media (prefers-reduced-motion:reduce) { iframe.enter { animation:none; } }
     #hub { position:absolute; inset:0; overflow:auto; padding:28px 24px 60px; }
     #hub[hidden] { display:none; }
-    #hub::before { content:""; position:fixed; inset:0 0 auto 220px; height:55vh; z-index:-1; pointer-events:none; background:linear-gradient(115deg, var(--band-a), var(--band-b) 38%, var(--band-c) 66%, var(--band-a)); background-size:260% 100%; -webkit-mask-image:linear-gradient(#000 25%, transparent); mask-image:linear-gradient(#000 25%, transparent); animation:band 18s ease-in-out infinite alternate; }
+    #hub::before { content:""; position:fixed; inset:0 0 auto 220px; height:55vh; z-index:-1; pointer-events:none; background:linear-gradient(115deg, var(--band-a), var(--band-b) 38%, var(--band-c) 66%, var(--band-a)); background-size:260% 100%; -webkit-mask-image:linear-gradient(#000 25%, transparent); mask-image:linear-gradient(#000 25%, transparent); animation:none; }
     @keyframes band { from { background-position:0% 50%; } to { background-position:100% 50%; } }
     .head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
     h1 { margin:0 auto 0 0; font-size:clamp(32px,4vw,48px); font-weight:900; letter-spacing:-1px; }
