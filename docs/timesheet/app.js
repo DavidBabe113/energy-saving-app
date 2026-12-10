@@ -607,7 +607,7 @@ function projectHtml() {
   if (openTask) return taskPageHtml(project, openTask);
   const stats = projectStats(project);
   const cost = sum(project.tasks.map(task => costOf(finalCents(loggedCents(stats.logs,task),task),task)));
-  return '<header class="page-head project-head"><div class="head-row"><div class="actions">'+button("Projects","project-list","text")+badge(project.code)+badge(typeLabel(project.type)+(project.rating?" · "+project.rating:""),"blue")+(project.team?badge(project.team,teamTone(project.team)):"")+(project.team==="Outsource"?badge(project.paid?"Paid"+(project.paidDate?" "+formatDate(project.paidDate):""):"Unpaid",project.paid?"green":"amber"):"")+priorityBadge(project.priority)+deadlineBadge(project)+'</div><div class="actions">'+
+  return '<header class="page-head project-head"><div class="head-row"><div class="actions">'+button("Projects","project-list","text")+badge(project.code)+badge(typeLabel(project.type)+(project.rating?" · "+project.rating:""),"blue")+(project.team?badge(project.team,teamTone(project.team)):"")+(project.team==="Outsource"?badge(paidLabel(project)+(project.paid&&project.paidDate?" "+formatDate(project.paidDate):""),paidLabel(project)==="Paid"?"green":"amber"):"")+priorityBadge(project.priority)+deadlineBadge(project)+'</div><div class="actions">'+
     button("Edit project","edit-project")+exportMenu('data-scope="project"')+button("Add template tasks","apply-template")+button("+ Task","new-task","primary")+'</div></div>'+'<h1>'+e(project.name)+'</h1>'+'</header><div class="metrics '+(cost||project.team==="Outsource"?"five":"four")+'">'+metric("Done",stats.done+" / "+stats.count)+
     metric("Overdue",stats.late)+metric("Hours logged",hours(stats.total))+metric("Final hours",hours(sum(project.tasks.map(task=>finalCents(loggedCents(stats.logs,task),task)))))+(cost||project.team==="Outsource"?metric("Cost",money(cost)):"")+'</div><div class="overview-grid '+"solo"+'">'+
     '<section class="panel"><div class="tabbar" aria-label="Project content">'+
@@ -816,7 +816,7 @@ function monthMoney(scope) {
         const key = entry.date.slice(0,7);
         const row = months.get(key) || {paid:0, unpaid:0, owner:{}, projects:new Set()};
         row.projects.add(project.code);
-        if (project.paid === "paid") row.paid += money;
+        if (taskPaid(project, task)) row.paid += money;
         else {
           const name = (task.owner || "").trim() || "No owner";
           row.unpaid += money; row.owner[name] = (row.owner[name] || 0) + money; owners.add(name);
@@ -839,7 +839,7 @@ function metricDetail(what, opener) {
     late:["Late tasks", p => due(p,"late"), p => due(p,"late")],
     soon:["Due within "+SOON_DAYS+" days", p => due(p,"soon"), p => due(p,"soon")],
     cost:["Outsource cost", (p,s) => cost(p,s.logs), (p,s) => money(cost(p,s.logs))],
-    unpaid:["Not paid yet", (p,s) => p.paid === "paid" ? 0 : cost(p,s.logs), (p,s) => money(cost(p,s.logs))]
+    unpaid:["Not paid yet", (p,s) => unpaidCost(p,s.logs), (p,s) => money(unpaidCost(p,s.logs))]
   }[what];
   if (!spec) return;
   const [title, amount, show] = spec;
@@ -989,7 +989,7 @@ function exportProjectList(projects, format, withCost, label) {
     return {p, s, final, cost};
   });
   if (!items.length) { notify("No project to export.", true); return false; }
-  const stamp = today(), name = "projects-" + safeName(label || "all") + "-" + stamp, paidText = p => p.paid === "paid" ? "Paid" : "Unpaid";
+  const stamp = today(), name = "projects-" + safeName(label || "all") + "-" + stamp, paidText = p => paidLabel(p);
   if (format === "xlsx") {
     const B = text => ({v:text, s:1}), first = 5, last = first + items.length - 1;
     const rows = [[B("Projects"), label || "All"], [B("Exported"), formatDate(stamp)], [],
@@ -1004,7 +1004,7 @@ function exportProjectList(projects, format, withCost, label) {
   if (!box) { box = document.createElement("div"); box.id = "print-report"; document.body.append(box); }
   box.innerHTML = '<h1>Projects'+(label ? " · "+e(label) : "")+'</h1><p class="muted">Exported '+formatDate(stamp)+'</p><table><thead><tr><th>Code</th><th>Project</th><th>Service</th><th>Tasks done</th><th>Hours</th><th>Final hours</th>'+(withCost ? "<th>Cost</th><th>Payment</th>" : "")+'</tr></thead><tbody>'+
     items.map(({p, s, final, cost}) => '<tr><td>'+e(p.code)+'</td><td>'+e(p.name)+'</td><td>'+e(typeLabel(p.type)+(p.rating?" · "+p.rating:""))+'</td><td class="num">'+s.done+' / '+s.count+'</td><td class="num">'+hours(s.total)+'</td><td class="num">'+hours(final)+'</td>'+(withCost ? '<td class="num"><strong>'+money(cost)+'</strong></td><td>'+paidText(p)+(p.paid === "paid" && p.paidDate ? " "+formatDate(p.paidDate) : "")+'</td>' : "")+'</tr>').join("")+
-    '<tr class="sum"><td colspan="4">Total</td><td class="num">'+hours(sum(items.map(i=>i.s.total)))+'</td><td class="num">'+hours(sum(items.map(i=>i.final)))+'</td>'+(withCost ? '<td class="num">'+money(sum(items.map(i=>i.cost)))+'</td><td>Unpaid '+money(sum(items.filter(i=>i.p.paid !== "paid").map(i=>i.cost)))+'</td>' : "")+'</tr></tbody></table>';
+    '<tr class="sum"><td colspan="4">Total</td><td class="num">'+hours(sum(items.map(i=>i.s.total)))+'</td><td class="num">'+hours(sum(items.map(i=>i.final)))+'</td>'+(withCost ? '<td class="num">'+money(sum(items.map(i=>i.cost)))+'</td><td>Unpaid '+money(sum(items.map(i=>unpaidCost(i.p,i.s.logs))))+'</td>' : "")+'</tr></tbody></table>';
   document.body.classList.add("printing");
   const done = () => { document.body.classList.remove("printing"); box.innerHTML = ""; window.removeEventListener("afterprint", done); };
   window.addEventListener("afterprint", done);
@@ -1484,6 +1484,14 @@ function parseTaskList(text) {
   return String(text || "").split(/\r?\n/).map(parseTaskLine).filter(item => { const key = normalized(item.group+">"+item.name); return item.name && !seen.has(key) && seen.add(key); });
 }
 const taskPrice = task => task.price ?? 0;
+// task không ghi riêng thì theo thanh toán của dự án
+const taskPaid = (project, task) => (task.paid ?? project.paid) === "paid";
+const unpaidCost = (project, logs) => sum(project.tasks.filter(task => !taskPaid(project, task)).map(task => costOf(finalCents(loggedCents(logs,task),task),task)));
+function paidLabel(project) {
+  const paid = project.tasks.filter(task => taskPaid(project, task)).length;
+  if (!project.tasks.length) return project.paid === "paid" ? "Paid" : "Unpaid";
+  return paid === project.tasks.length ? "Paid" : paid ? "Partly paid" : "Unpaid";
+}
 const costOf = (cents, task) => Math.round(cents / 100 * taskPrice(task));
 const money = value => Math.round(value).toLocaleString("en-US") + " ₫";
 function templatesDialog(opener) {
@@ -1897,6 +1905,9 @@ document.addEventListener("submit", event => {
     if (save(data => {
       if (data.projects.some(item => item.id !== editing && normalized(item.code)===normalized(code))) throw new Error("Project code already exists.");
       if (editing) {
+        // đổi Payment của cả dự án thì áp cho mọi đợt
+        const old = data.projects.find(item => item.id === editing);
+        if (old && old.paid !== details.paid) old.tasks.forEach(task => { delete task.paid; });
         const target = data.projects.find(item => item.id === editing);
         if (!target) throw new Error("Project not found.");
         Object.assign(target, details);

@@ -18,9 +18,16 @@
     list: () => state.projects.map(p => {
       const s = projectStats(p);
       const money = costTotals(p, s.logs);
-      const owners = {};   // tiền chia theo owner của từng task
-      for (const t of p.tasks) { const o = (t.owner || '').trim() || 'No owner'; owners[o] = (owners[o] || 0) + costOf(finalCents(loggedCents(s.logs, t), t), t); }
-      return { id: p.id, name: p.name, code: p.code, type: typeLabel(p.type) + (p.rating ? ' · ' + p.rating : ''), team: p.team || 'GreenViet', deadline: p.deadline || '', done: s.done, count: s.count, late: s.late, hours: s.total / 100, finalHours: money.final / 100, cost: money.cost, owners, paid: p.paid === 'paid', paidDate: p.paidDate || '' };
+      const parts = new Map();   // khoản chưa thu, chia theo đợt (group) và owner
+      let unpaid = 0;
+      for (const t of p.tasks) {
+        if (taskPaid(p, t)) continue;
+        const cost = costOf(finalCents(loggedCents(s.logs, t), t), t);
+        const group = t.group || '', owner = (t.owner || '').trim() || 'No owner', k = group + '|' + owner;
+        const part = parts.get(k) || { group, owner, cost: 0 };
+        part.cost += cost; unpaid += cost; parts.set(k, part);
+      }
+      return { id: p.id, name: p.name, code: p.code, type: typeLabel(p.type) + (p.rating ? ' · ' + p.rating : ''), team: p.team || 'GreenViet', deadline: p.deadline || '', done: s.done, count: s.count, late: s.late, hours: s.total / 100, finalHours: money.final / 100, cost: money.cost, unpaid, parts: [...parts.values()], payLabel: paidLabel(p), paid: paidLabel(p) === 'Paid', paidDate: p.paidDate || '' };
     }),
     add({ name, code, type, team, rating }) {
       const id = newId();
@@ -33,7 +40,12 @@
       return ok ? id : null;
     },
     // đánh dấu đã thanh toán (ngày hôm nay) hoặc bỏ đánh dấu
-    setPaid: (id, paid) => save(data => { const p = data.projects.find(x => x.id === id); p.paid = paid ? 'paid' : ''; p.paidDate = paid ? today() : ''; }) && done(),
+    setPaid: (id, paid, group) => save(data => {
+      const p = data.projects.find(x => x.id === id);
+      p.tasks.forEach(t => { t.paid ??= p.paid; if (group === undefined || (t.group || '') === group) t.paid = paid ? 'paid' : ''; });
+      p.paid = p.tasks.every(t => t.paid === 'paid') ? 'paid' : '';
+      p.paidDate = p.paid ? today() : '';
+    }) && done(),
     rename: (id, name) => save(data => { data.projects.find(p => p.id === id).name = name; }) && done(),
     // trả về chữ báo lý do nếu không xoá được
     remove(id) {

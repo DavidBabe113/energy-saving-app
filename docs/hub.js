@@ -12,12 +12,12 @@ const Hub = (() => {
   const noOm = { reports: [], scorecards: [] };
   const teamOf = r => r.ts?.team || 'GreenViet';
   const unpaid = () => rows.filter(r => teamOf(r) === 'Outsource' && r.ts && !r.ts.paid);
-  // gom các dự án chưa thu theo owner của task
+  // gom các khoản chưa thu theo owner, mỗi đợt của dự án một dòng
   const byOwner = list => {
     const map = new Map();
-    list.forEach(r => Object.entries(r.ts.owners || {}).forEach(([name, cost]) => {
-      const g = map.get(name) || { name, total: 0, items: [] };
-      g.total += cost; g.items.push({ r, cost }); map.set(name, g);
+    list.forEach(r => (r.ts.parts || []).forEach(({ group, owner, cost }) => {
+      const g = map.get(owner) || { name: owner, total: 0, items: [] };
+      g.total += cost; g.items.push({ r, group, cost }); map.set(owner, g);
     }));
     return [...map.values()].sort((a, b) => b.total - a.total);
   };
@@ -67,7 +67,7 @@ const Hub = (() => {
     $('#hubTotals').innerHTML = card('Projects', shown.length, 'projects')
       + card('Final hours', num(total(r => r.ts?.finalHours), 2) + ' h', 'hours')
       + card('Tasks done', `${total(r => r.ts?.done)} / ${total(r => r.ts?.count)}`, 'tasks')
-      + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫', 'cost') + card('Not paid yet', num(total(r => r.ts && !r.ts.paid ? r.ts.cost : 0), 0) + ' ₫', 'unpaid') : '')
+      + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫', 'cost') + card('Not paid yet', num(total(r => r.ts?.unpaid), 0) + ' ₫', 'unpaid') : '')
       + card('Overdue tasks', total(r => r.ts?.late), 'late')
       + card('With energy calculation', shown.filter(r => r.energy.length).length, 'energy')
       + card('With scorecard', shown.filter(r => r.sc).length, 'sc');
@@ -78,7 +78,7 @@ const Hub = (() => {
       const t = r.ts, e = r.energy[0];
       const i = rows.indexOf(r);
       return `<tr data-i="${i}"${{ ok: ' class="done"', doing: ' class="doing"', bad: ' class="late"' }[statusOf(t)[1]] || ''}><td><b>${esc(t?.code || '-')}</b></td><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.type ? t.type + (t.type === 'LEED BD+C' ? ' · ?' : '') : e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
-        + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<span class="st ${t.paid ? 'ok' : 'doing'}">${t.paid ? 'Paid' + (t.paidDate ? ' ' + dmy(t.paidDate) : '') : 'Unpaid'}</span>` : '-'}</td>` : '')
+        + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<span class="st ${t.paid ? 'ok' : 'doing'}">${t.payLabel}${t.paid && t.paidDate ? ' ' + dmy(t.paidDate) : ''}</span>` : '-'}</td>` : '')
         + `<td>${e ? esc(e.revision) + (e.base ? ` · ${num(e.saving * 100)}%` : '') + (e.points && e.points !== '-' ? ` · ${esc(e.points)} pts` : '') + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
         + `<td>${/BD\+C/.test(t?.type || '') ? (r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : '0 pts') : [r.om ? 'Report' : '', r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : ''].filter(Boolean).join(' · ') || '-'}</td>`
         + `<td class="acts"><button data-act="menu" class="icon" title="Open tools" aria-label="Open tools of ${esc(r.name)}">⋯</button></td></tr>`;
@@ -217,7 +217,7 @@ const Hub = (() => {
       const groups = byOwner(unpaid());
       $('#payList').innerHTML = groups.length
         ? groups.map(g => `<details${!owner || g.name === owner ? ' open' : ''}><summary>${esc(g.name)} · ${g.items.length} project(s) · <b>${num(g.total, 0)} ₫</b></summary>`
-          + g.items.map(({ r, cost }) => `<label><input type="checkbox" value="${esc(r.ts.id)}"> ${esc(r.ts.code || '')} ${esc(r.name || '(untitled)')}<small>${num(cost, 0)} ₫</small></label>`).join('') + '</details>').join('')
+          + g.items.map(({ r, group, cost }) => `<label><input type="checkbox" value="${esc(r.ts.id + '|' + group)}"> ${esc(r.ts.code || '')} ${esc(r.name || '(untitled)')}${group ? ' · ' + esc(group) : ''}<small>${num(cost, 0)} ₫</small></label>`).join('') + '</details>').join('')
         : '<p class="empty">Every Outsource project is paid.</p>';
       $('#payAll').checked = false;
       $('#payAll').disabled = $('#payGo').disabled = !groups.length;
@@ -258,8 +258,8 @@ const Hub = (() => {
       if (event.submitter?.value !== 'ok') return;
       const ids = [...new Set([...$('#payList').querySelectorAll('input:checked')].map(box => box.value))];
       const ts = await tool('timesheet');
-      ids.forEach(id => ts.setPaid(id, true));
-      if (ids.length) message(`${ids.length} project(s) marked as paid.`);
+      ids.forEach(value => { const [id, group] = value.split('|'); ts.setPaid(id, true, group); });
+      if (ids.length) message(`${ids.length} item(s) marked as paid.`);
       await refresh();
     });
     exporter = format => exportList(format).catch(fail);
