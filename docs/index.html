@@ -116,8 +116,10 @@
     dialog label { display:grid; gap:5px; font-size:14px; font-weight:600; }
     dialog label.check { display:flex; align-items:center; gap:8px; font-weight:400; }
     dialog .foot { display:flex; justify-content:flex-end; gap:10px; }
-    .card.owed button { display:flex; justify-content:space-between; gap:12px; width:100%; margin-top:6px; padding:6px 10px; border-radius:8px; border:1px solid var(--muted); background:transparent; color:inherit; font:inherit; cursor:pointer; }
-    .card.owed button:hover { background:var(--field); }
+    button.card { border:0; font:inherit; color:inherit; text-align:left; cursor:pointer; }
+    #cardList { display:grid; gap:2px; max-height:55vh; overflow:auto; margin:12px 0; }
+    #cardList button { display:flex; justify-content:space-between; gap:14px; padding:10px; border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+    #cardList button:hover { background:var(--field); }
     #payList details summary { cursor:pointer; font-weight:700; padding:8px 0; }
     #toolDialog { width:340px; }
     #toolList { display:grid; gap:4px; margin:12px 0; }
@@ -241,6 +243,11 @@
       <button type="button" data-act="rename" data-label="Rename">Rename</button>
       <button type="button" data-act="delete" data-label="Delete" class="danger">Delete</button>
     </div>
+    <div class="foot"><button type="button" class="pill" onclick="this.closest('dialog').close()">Close</button></div>
+  </dialog>
+  <dialog id="cardDialog">
+    <h2 id="cardTitle"></h2>
+    <div id="cardList"></div>
     <div class="foot"><button type="button" class="pill" onclick="this.closest('dialog').close()">Close</button></div>
   </dialog>
   <dialog id="payDialog">

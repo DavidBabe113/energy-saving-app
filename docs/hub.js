@@ -63,18 +63,14 @@ const Hub = (() => {
     const shown = rows.filter(r => (team === 'All' || teamOf(r) === team) && key(`${r.name} ${r.ts?.code || ''} ${r.ts?.type || ''} ${r.energy[0]?.type || ''}`).includes(search));
     shownRows = shown;
     const total = f => shown.reduce((s, r) => s + (f(r) || 0), 0);
-    const card = (label, value) => `<div class="card"><span>${label}</span><b>${value}</b></div>`;
-    // Outsource: xếp theo mã (số thứ tự); khoản chưa thu chia theo owner
-    if (team === 'Outsource') shown.sort((a, b) => String(a.ts?.code || '~').localeCompare(String(b.ts?.code || '~'), undefined, { numeric: true }));
-    const due = byOwner(shown.filter(r => r.ts && !r.ts.paid));
-    const owed = `<div class="card owed"><span>Not paid yet</span><b>${num(total(r => r.ts && !r.ts.paid ? r.ts.cost : 0), 0)} ₫</b>${due.map(o => `<button type="button" data-owner="${esc(o.name)}">${esc(o.name)} <b>${num(o.total, 0)} ₫</b></button>`).join('')}</div>`;
-    $('#hubTotals').innerHTML = card('Projects', shown.length)
-      + card('Final hours', num(total(r => r.ts?.finalHours), 2) + ' h')
-      + card('Tasks done', `${total(r => r.ts?.done)} / ${total(r => r.ts?.count)}`)
-      + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫') + owed : '')
-      + card('Overdue tasks', total(r => r.ts?.late))
-      + card('With energy calculation', shown.filter(r => r.energy.length).length)
-      + card('With scorecard', shown.filter(r => r.sc).length);
+    const card = (label, value, what) => `<button type="button" class="card" data-card="${what}"><span>${label}</span><b>${value}</b></button>`;
+    $('#hubTotals').innerHTML = card('Projects', shown.length, 'projects')
+      + card('Final hours', num(total(r => r.ts?.finalHours), 2) + ' h', 'hours')
+      + card('Tasks done', `${total(r => r.ts?.done)} / ${total(r => r.ts?.count)}`, 'tasks')
+      + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫', 'cost') + card('Not paid yet', num(total(r => r.ts && !r.ts.paid ? r.ts.cost : 0), 0) + ' ₫', 'unpaid') : '')
+      + card('Overdue tasks', total(r => r.ts?.late), 'late')
+      + card('With energy calculation', shown.filter(r => r.energy.length).length, 'energy')
+      + card('With scorecard', shown.filter(r => r.sc).length, 'sc');
     const open = unpaid().length;
     $('#hubPay').hidden = team !== 'Outsource';
     $('#hubPay').textContent = 'Payment status' + (open ? ` (${open} unpaid)` : '');
@@ -228,7 +224,35 @@ const Hub = (() => {
       $('#payDialog').showModal();
     };
     $('#hubPay').addEventListener('click', () => openPay());
-    $('#hubTotals').addEventListener('click', event => { const b = event.target.closest('button[data-owner]'); if (b) openPay(b.dataset.owner); });
+    // bấm vào ô số liệu: liệt kê các dự án đứng sau con số đó
+    const CARDS = {
+      projects: ['Projects', () => true, r => statusOf(r.ts)[0]],
+      hours: ['Final hours', r => r.ts?.finalHours > 0, r => num(r.ts.finalHours, 2) + ' h'],
+      tasks: ['Tasks done', r => r.ts?.count > 0, r => `${r.ts.done} / ${r.ts.count}`],
+      cost: ['Outsource cost', r => r.ts?.cost > 0, r => num(r.ts.cost, 0) + ' ₫'],
+      late: ['Overdue tasks', r => r.ts?.late > 0, r => String(r.ts.late)],
+      energy: ['With energy calculation', r => r.energy.length > 0, r => r.energy[0].revision || ''],
+      sc: ['With scorecard', r => r.sc, r => r.sc.points + ' pts']
+    };
+    $('#hubTotals').addEventListener('click', event => {
+      const what = event.target.closest('[data-card]')?.dataset.card;
+      if (!what) return;
+      if (what === 'unpaid') { openPay(); return; }
+      const [title, match, value] = CARDS[what];
+      const list = shownRows.filter(match);
+      $('#cardTitle').textContent = `${title} · ${list.length} project(s)`;
+      $('#cardList').innerHTML = list.length
+        ? list.map(r => `<button type="button" data-row="${rows.indexOf(r)}"><span>${esc(r.ts?.code || '')} ${esc(r.name || '(untitled)')}</span><b>${esc(value(r))}</b></button>`).join('')
+        : '<p class="empty">No project.</p>';
+      $('#cardDialog').showModal();
+    });
+    $('#cardList').addEventListener('click', event => {
+      const b = event.target.closest('button[data-row]');
+      if (!b) return;
+      const r = rows[Number(b.dataset.row)];
+      $('#cardDialog').close();
+      if (r) act(r, 'timesheet', show).catch(fail);
+    });
     $('#payAll').addEventListener('change', event => $('#payList').querySelectorAll('input').forEach(box => { box.checked = event.target.checked; }));
     $('#payDialog form').addEventListener('submit', async event => {
       if (event.submitter?.value !== 'ok') return;

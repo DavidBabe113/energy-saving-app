@@ -827,13 +827,29 @@ function monthMoney(scope) {
   }
   return {rows:[...months.entries()].sort(([a],[b]) => a.localeCompare(b)), owners:[...owners].sort()};
 }
-function unpaidMetric(scope) {
-  const {rows, owners} = monthMoney(scope);
-  const lines = owners.map(name => '<small style="display:flex;justify-content:space-between;gap:12px">'+e(name)+' <b>'+money(sum(rows.map(([,row]) => row.owner[name] || 0)))+'</b></small>').join("");
-  return '<div class="metric" style="display:grid;align-content:start"><span>Not paid yet</span><strong>'+money(sum(rows.map(([,row]) => row.unpaid)))+'</strong>'+lines+'</div>';
+const drillMetric = (what, label, value) => '<button type="button" class="metric" style="border:0;font:inherit;color:inherit;text-align:left;cursor:pointer" data-action="metric-detail" data-metric="'+what+'"><span>'+e(label)+'</span><strong>'+value+'</strong></button>';
+// bấm vào ô số liệu ở Summary: liệt kê dự án đứng sau con số đó
+function metricDetail(what, opener) {
+  const scope = summaryTeam ? state.projects.filter(project => (project.team || "GreenViet") === summaryTeam) : state.projects;
+  const cost = (project, logs) => sum(project.tasks.map(task => costOf(finalCents(loggedCents(logs,task),task),task)));
+  const due = (project, key) => project.tasks.filter(task => taskSchedule(task).key === key).length;
+  const spec = {
+    hours:["Hours logged", (p,s) => s.total, (p,s) => hours(s.total)],
+    tasks:["Tasks done", (p,s) => s.count, (p,s) => s.done+" / "+s.count],
+    late:["Late tasks", p => due(p,"late"), p => due(p,"late")],
+    soon:["Due within "+SOON_DAYS+" days", p => due(p,"soon"), p => due(p,"soon")],
+    cost:["Outsource cost", (p,s) => cost(p,s.logs), (p,s) => money(cost(p,s.logs))],
+    unpaid:["Not paid yet", (p,s) => p.paid === "paid" ? 0 : cost(p,s.logs), (p,s) => money(cost(p,s.logs))]
+  }[what];
+  if (!spec) return;
+  const [title, amount, show] = spec;
+  const list = scope.map(project => ({project, stats:projectStats(project)})).filter(item => amount(item.project, item.stats));
+  openDialog(title+" · "+list.length+" project(s)", list.length ? '<div class="table-scroll"><table><tbody>'+
+    list.map(({project, stats}) => '<tr><td>'+button(project.code+" · "+project.name,"select-project","row-link",'data-id="'+e(project.id)+'"')+'</td><td class="total">'+show(project, stats)+'</td></tr>').join("")+
+    '</tbody></table></div>' : '<p class="muted">No project.</p>', opener);
 }
 function monthSection(scope) {
-  const {rows, owners} = monthMoney(scope);
+  const {rows} = monthMoney(scope), owners = [];
   if (!rows.length) return "";
   const cells = row => '<td class="total">'+money(row.paid)+'</td><td class="total">'+money(row.unpaid)+'</td>'+
     owners.map(name => '<td class="total">'+(row.owner[name] ? money(row.owner[name]) : "—")+'</td>').join("")+'<td class="total"><strong>'+money(row.paid+row.unpaid)+'</strong></td>';
@@ -861,8 +877,8 @@ function summaryHtml() {
       [...TEAMS.map(team => [team, teamLabel(team)]),["","All"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select>'+exportMenu('',"summary-xlsx","summary-pdf")+'</div></header>'+
     lateAlert(stats, late, soon)+
     '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2>'+button(summaryGantt ? "Hide chart" : "Show chart", "summary-gantt", "soft")+'</div>'+(summaryGantt ? ganttView(scope) : "")+'</section>'+
-    '<div class="metrics '+(summaryTeam==="Outsource"?"five outsource":"four")+'">'+metric("Hours logged",hours(totalHours))+metric("Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
-    metric("Late tasks",late.length)+metric("Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?metric("Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task))))))):"")+(summaryTeam==="Outsource"?unpaidMetric(scope):"")+'</div>'+
+    '<div class="metrics '+(summaryTeam==="Outsource"?"five outsource":"four")+'">'+drillMetric("hours","Hours logged",hours(totalHours))+drillMetric("tasks","Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
+    drillMetric("late","Late tasks",late.length)+drillMetric("soon","Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?drillMetric("cost","Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task)))))))+drillMetric("unpaid","Not paid yet",money(sum(monthMoney(scope).rows.map(([,row]) => row.unpaid)))):"")+'</div>'+
     monthSection(scope)+
     calendarSection(scope)+
     '<section class="panel summary-panel"><div class="section-head"><h2>Schedule &amp; progress</h2></div>'+
@@ -1619,7 +1635,9 @@ document.addEventListener("click", event => {
     case "copy-week": copyWeek(); break;
     case "save-week": saveWeek(); break;
     case "undo": undoChange(id); break;
+    case "metric-detail": metricDetail(control.dataset.metric, control); break;
     case "select-project":
+      if (modal.open) modal.close();
       openProject(id);
       break;
     case "close-detail": projectId=""; render(); break;
