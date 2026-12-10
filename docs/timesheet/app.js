@@ -1515,12 +1515,6 @@ function createProject(opener, project) {
 }
 // revision mới đứng trên, cũ ở dưới; việc không có revision ở cuối
 const newestFirst = tasks => tasks.some(task => /^Rev\d+$/.test(task.group || "")) ? [...tasks].sort((a,b) => (b.group || "").localeCompare(a.group || "", undefined, {numeric:true})) : tasks;
-// Predecessors: tasks of the same project that would not create a loop.
-function afterField(task) {
-  const project = state.projects.find(item => item.id === projectId);
-  const choices = newestFirst(project?.tasks ?? []).filter(item => item.id !== task?.id && !(task && dependsOn(project, item.id, task.id)));
-  return choices.length ? '<fieldset class="field gx-after"><legend>Starts after</legend>'+choices.map(item => '<label><input type="checkbox" name="after" value="'+e(item.id)+'"'+(task?.after?.includes(item.id)?" checked":"")+'> '+e((item.group && !item.name.endsWith(item.group) ? item.group+" › " : "")+item.name)+'</label>').join("")+'</fieldset>' : "";
-}
 function editTaskForm(task, opener) {
   const project = state.projects.find(item => item.id === projectId), outsource = project?.team === "Outsource";
   openDialog(task?"Edit task":"Add task",'<form id="task-form" class="dialog-body" data-id="'+e(task?.id||"")+'" style="padding:0">'+
@@ -1530,7 +1524,6 @@ function editTaskForm(task, opener) {
     field("Start date","start",task?.start,'type="date"')+
     field("Due date","due",task?.due,'type="date"')+
     field("Progress (%)","progress",task?.progress ?? 0,'type="number" min="0" max="100" step="1" inputmode="numeric"')+
-    afterField(task)+
     field("Hour budget (0 = none)","budget",task ? taskBudget(task) : DEFAULT_BUDGET,'type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" required')+
     field("Price per hour (VND)","price",task?.price ?? 0,'type="number" min="0" max="1000000000" step="1000" inputmode="numeric"')+
     field("Multiplier (final hours = logged hours × multiplier)","multiplier",task?.multiplier ?? 1,'type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" required')+
@@ -2035,7 +2028,7 @@ document.addEventListener("submit", event => {
   const progress = Math.round(Number(fields.get("progress") || 0));
   if (!(progress >= 0 && progress <= 100)) { notify("Enter progress from 0 to 100.",true); return; }
   const group = String(fields.get("group") || "").split(">").map(part => part.trim()).filter(Boolean).join(" > ");
-  const task = {id, name, budget, group, progress, after:fields.getAll("after"), owner:fields.get("owner").trim(), due:fields.get("due"), status:fields.get("status"), multiplier, price:price || priceFor(name), start:fields.get("start")};
+  const task = {id, name, budget, group, progress, after:[], owner:fields.get("owner").trim(), due:fields.get("due"), status:fields.get("status"), multiplier, price:price || priceFor(name), start:fields.get("start")};
   if (save(data => {
     const project = data.projects.find(item=>item.id===projectId);
     if (!project) throw new Error("No projects found.");
@@ -2052,6 +2045,7 @@ document.addEventListener("submit", event => {
       if (!price) task.price = VERSION_PRICES[base] || priceFor(base);
       if (index<0) { for (const item of project.tasks) item.paid ??= project.paid; task.paid = ""; project.paid = ""; project.paidDate = ""; }
     }
+    if (index>=0) task.after = project.tasks[index].after ?? [];
     if (index>=0 && project.tasks[index].paid !== undefined) task.paid = project.tasks[index].paid;
     syncTask(task, index<0 ? {} : project.tasks[index]);
     if (index<0) project.tasks.push(task); else project.tasks[index]=task;
