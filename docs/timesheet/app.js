@@ -641,11 +641,21 @@ const rowTone = task => task.status === "Hoàn thành" ? "row-done" : task.due &
 function exportMenu(attrs, xlsx = "export-xlsx", pdf = "export-pdf") {
   return '<details class="menu"><summary class="btn">Export ▾</summary><div class="menu-list">'+button("Excel",xlsx,"",attrs)+button("PDF",pdf,"",attrs)+'</div></details>';
 }
+// dòng tiêu đề của một đợt (v1, v2…): số tiền và đã thu hay chưa
+function versionRow(project, logs, group) {
+  const list = project.tasks.filter(task => task.group === group);
+  const cost = sum(list.map(task => costOf(finalCents(loggedCents(logs,task),task),task)));
+  const paid = list.every(task => taskPaid(project, task));
+  return '<tr class="version-row"><th scope="rowgroup" colspan="10" style="text-align:left;padding-top:16px">'+e(group)+' · '+money(cost)+' '+
+    (project.team === "Outsource" ? badge(paid ? "Paid" : "Unpaid", paid ? "green" : "amber") : "")+'</th></tr>';
+}
 function taskTable(project, logs) {
+  const versioned = project.tasks.some(task => /^v\d+$/.test(task.group || ""));
+  const ordered = versioned ? [...project.tasks].sort((a,b) => (a.group || "").localeCompare(b.group || "", undefined, {numeric:true})) : project.tasks;
   return '<table class="task-table"><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Status</th><th>Hours</th><th>Budget (h)</th><th>Multiplier</th><th>Final hours</th><th>Price / h</th><th>Cost</th></tr></thead><tbody>'+
-    (project.tasks.length?project.tasks.map(task=>{
+    (ordered.length?ordered.map((task, index)=>{
       const logged = loggedCents(logs, task);
-      return '<tr class="click-row '+rowTone(task)+'" data-open-task="'+e(task.id)+'" tabindex="0" title="Open task details"><td><strong>'+e(task.name)+'</strong></td>'+
+      return (versioned && task.group && task.group !== ordered[index-1]?.group ? versionRow(project, logs, task.group) : "")+'<tr class="click-row" data-open-task="'+e(task.id)+'" tabindex="0" title="Open task details"><td><strong>'+e(task.name)+'</strong></td>'+
       '<td>'+e(task.owner||"—")+'</td><td>'+(task.due?formatDate(task.due):"—")+'</td><td>'+statusSelect(task)+
       '</td><td class="total">'+hours(logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" value="'+taskBudget(task)+'" data-budget-task="'+e(task.id)+'" aria-label="Hour budget of '+e(task.name)+'"> '+budgetBadge(task,logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" value="'+taskMultiplier(task)+'" data-mult-task="'+e(task.id)+'" aria-label="Multiplier of '+e(task.name)+'"></td><td class="total"><strong>'+hours(finalCents(logged,task))+'</strong></td><td class="total"><input class="cell-input wide" type="number" min="0" max="1000000000" step="1000" inputmode="numeric" value="'+taskPrice(task)+'" data-price-task="'+e(task.id)+'" aria-label="Price per hour of '+e(task.name)+'"></td><td class="total"><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></td></tr>';
     }).join(""):
@@ -814,8 +824,8 @@ function monthMoney(scope) {
       for (const entry of workLog(new Set([task.id]))) {
         const money = costOf(finalCents(entry.value, task), task);
         const key = entry.date.slice(0,7);
-        const row = months.get(key) || {paid:0, unpaid:0, owner:{}, projects:new Map()};
-        (row.projects.get(project.name) || row.projects.set(project.name, new Set()).get(project.name)).add(task.group || "");
+        const row = months.get(key) || {paid:0, unpaid:0, owner:{}, projects:new Set()};
+        row.projects.add(project.name);
         if (taskPaid(project, task)) row.paid += money;
         else {
           const name = (task.owner || "").trim() || "No owner";
@@ -857,7 +867,7 @@ function monthSection(scope) {
     owner:Object.fromEntries(owners.map(name => [name, sum(rows.map(([,row]) => row.owner[name] || 0))]))};
   return '<section class="panel summary-panel"><div class="section-head"><h2>Outsource by month</h2></div>'+
     '<div class="table-scroll"><table><thead><tr><th>Month</th><th>Projects</th><th>Paid</th><th>Not paid</th>'+owners.map(name => '<th>Not paid · '+e(name)+'</th>').join("")+'<th>Total</th></tr></thead><tbody>'+
-    rows.map(([key,row]) => '<tr><td>'+key.slice(5)+'/'+key.slice(0,4)+'</td><td>'+e([...row.projects].map(([name, groups]) => { const list = [...groups].filter(Boolean).sort(); return name + (list.length ? " (" + list.join(", ") + ")" : ""); }).join(", "))+'</td>'+cells(row)+'</tr>').join("")+
+    rows.map(([key,row]) => '<tr><td>'+key.slice(5)+'/'+key.slice(0,4)+'</td><td>'+e([...row.projects].join(", "))+'</td>'+cells(row)+'</tr>').join("")+
     '<tr><td><strong>Total</strong></td><td></td>'+cells(all)+'</tr></tbody></table></div></section>';
 }
 function summaryHtml() {
