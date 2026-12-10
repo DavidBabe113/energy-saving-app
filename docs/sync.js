@@ -19,8 +19,16 @@
   #gate button{padding:12px;border-radius:999px;border:0;font-weight:800;font-size:15px;cursor:pointer;background:#fff;color:#000}
   #gate button.alt{background:transparent;color:#9aa0a6;font-weight:600}
   #gate .msg{min-height:18px;color:#ff8a8a;font-size:13px}
-  #syncState{position:fixed;left:14px;bottom:62px;z-index:50;font:600 11px system-ui;color:#8a8f98;max-width:190px}
-  #syncState button{all:unset;cursor:pointer;text-decoration:underline;margin-left:6px}`;
+  .sidefoot{margin-top:auto;display:flex;gap:8px;align-items:center}
+  #gear{width:36px;height:36px;border:1px solid var(--ink);border-radius:999px;background:transparent;color:var(--ink);font-size:17px;cursor:pointer;display:grid;place-items:center;padding:0}
+  #gear:hover{background:var(--ink);color:var(--invert)}
+  #acct{position:fixed;left:12px;bottom:62px;z-index:9000;width:min(280px,calc(100vw - 24px));padding:14px;border-radius:16px;background:var(--paper,#1c1c1f);color:var(--ink,#fff);border:1px solid var(--line,#333);box-shadow:0 18px 40px rgba(0,0,0,.35);display:grid;gap:8px;font:600 13px system-ui}
+  #acct[hidden]{display:none}
+  #acct h3{margin:0;font-size:15px}
+  #acct .em{color:var(--muted,#9aa0a6);word-break:break-all}
+  #acct button{padding:10px;border-radius:10px;border:1px solid var(--line,#333);background:var(--field,#27272b);color:inherit;font:700 14px system-ui;cursor:pointer;text-align:left}
+  #acct button.danger{color:#ff6b6b}
+  @media (max-width:760px){#gear{position:absolute;right:62px;bottom:calc(10px + env(safe-area-inset-bottom));width:44px;height:44px;z-index:40;background:var(--bg)}#acct{left:auto;right:10px;bottom:calc(66px + env(safe-area-inset-bottom))}.side nav{padding-right:116px!important}}`;
   document.head.appendChild(style);
 
   const gate = document.createElement('div');
@@ -75,11 +83,25 @@
   }
 
   // ---------- sync ----------
-  function note(text, withOut) {
-    let el = $('syncState');
-    if (!el) { el = document.createElement('div'); el.id = 'syncState'; document.body.appendChild(el); }
-    el.innerHTML = text + (withOut ? '<button id="gOut">Sign out</button><button id="gWipe">Clear data</button>' : '');
-    if (withOut) { $('gOut').onclick = async () => { await sb.auth.signOut(); location.reload(); }; $('gWipe').onclick = wipe; }
+  function note(text) {
+    let panel = $('acct');
+    if (!panel) {
+      const theme = document.getElementById('theme');
+      const foot = document.createElement('div'); foot.className = 'sidefoot';
+      theme.parentNode.insertBefore(foot, theme); foot.appendChild(theme);
+      const gear = document.createElement('button');
+      gear.id = 'gear'; gear.type = 'button'; gear.title = 'Settings'; gear.setAttribute('aria-label', 'Settings'); gear.textContent = '⚙';
+      foot.appendChild(gear);
+      panel = document.createElement('div'); panel.id = 'acct'; panel.hidden = true;
+      panel.innerHTML = '<h3>Settings</h3><div class="em" id="acctEmail"></div><div id="acctState"></div><button type="button" id="gOut">Sign out</button><button type="button" id="gWipe" class="danger">Clear data</button>';
+      document.body.appendChild(panel);
+      gear.onclick = ev => { ev.stopPropagation(); panel.hidden = !panel.hidden; };
+      document.addEventListener('click', ev => { if (!panel.hidden && !panel.contains(ev.target)) panel.hidden = true; });
+      $('gOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+      $('gWipe').onclick = wipe;
+    }
+    $('acctEmail').textContent = user ? user.email : '';
+    $('acctState').textContent = text;
   }
   // Clear data: saves a backup file first, then empties this browser and the signed-in user's cloud copy.
   async function wipe() {
@@ -97,7 +119,7 @@
       Object.keys(localStorage).filter(k => !SKIP.test(k) || /^gvsync/.test(k)).forEach(k => localStorage.removeItem(k));
       try { const db = await idb(); await new Promise(r => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').clear(); tx.oncomplete = r; tx.onerror = r; }); db.close(); } catch { /* nothing stored */ }
       location.reload();
-    } catch (err) { busy = false; note('Clear failed: ' + (err.message || err), true); }
+    } catch (err) { busy = false; note('Clear failed: ' + (err.message || err)); }
   }
   async function pull() {
     const { data, error } = await sb.from(TABLE).select('key,value,updated_at');
@@ -140,15 +162,15 @@
       if (got && first && !sessionStorage.getItem('gvsync.reloaded')) { sessionStorage.setItem('gvsync.reloaded', '1'); location.reload(); return; }
       if (got && !first) { location.reload(); return; }
       await push();
-      note('Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + user.email, true);
-    } catch (err) { note('Sync failed: ' + (err.message || err), true); }
+      note('Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    } catch (err) { note('Sync failed: ' + (err.message || err)); }
     busy = false;
   }
 
   async function start(session) {
     user = session.user;
     gate.remove();
-    note('Syncing…', true);
+    note('Syncing…');
     await cycle(true);
     sessionStorage.removeItem('gvsync.reloaded');
     setInterval(() => cycle(false), 8000);
