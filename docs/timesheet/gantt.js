@@ -9,6 +9,8 @@ const GX_ZOOM = {day:22, week:9, month:3};
 let ganttZoom = "month";
 let ganttDetail = false;
 let ganttFull = false;
+let ganttHelp = false;        // the "how to read this chart" panel
+let ganttShown = [];          // projects on the chart that is on screen (for export)
 let ganttShowDone = true;    // finished tasks stay on the chart with their dates; the toggle can hide them
 const ganttClosed = new Set();
 
@@ -149,7 +151,7 @@ function ganttRows(projects) {
       const inside = leaves(node);
       const starts = inside.map(taskStart).filter(Boolean).sort(), ends = inside.map(taskEnd).filter(Boolean).sort();
       const weight = sum(inside.map(task => taskDays(task) || 1));
-      const row = {kind:"group", level, hide:hide || (!ganttShowDone && inside.length > 0 && inside.every(taskDone)), project, key:node.key, name:node.name, start:starts[0] ?? "", end:ends[ends.length - 1] ?? "",
+      const row = {kind:"group", level, hide:hide || (!ganttShowDone && inside.length > 0 && inside.every(taskDone)), project, key:node.key, color:colors.get(node.key), name:node.name, start:starts[0] ?? "", end:ends[ends.length - 1] ?? "",
         progress:Math.round(sum(inside.map(task => taskProgress(task) * (taskDays(task) || 1))) / (weight || 1)), top:level === 0};
       row.days = workdays(row.start, row.end);
       rows.push(row);
@@ -209,6 +211,75 @@ function ganttGrid(rows) {
 }
 
 const monthStart = (date, shift = 0) => { const day = fromIso(date); return iso(new Date(day.getFullYear(), day.getMonth() + shift, 1, 12)); };
+
+// Critical path, as in MS Project: the chain of linked tasks with no slack that decides the finish date.
+function gxCritical(project) {
+  const dated = project.tasks.filter(task => task.start && task.due);
+  if (dated.length < 2) return new Set();
+  const finish = dated.map(task => task.due).sort().pop(), byId = new Map(project.tasks.map(task => [task.id, task])), critical = new Set();
+  const mark = task => {
+    if (critical.has(task.id)) return;
+    critical.add(task.id);
+    for (const id of task.after ?? []) { const before = byId.get(id); if (before?.due && nextWorkday(addDays(before.due, 1)) >= task.start) mark(before); }
+  };
+  dated.filter(task => task.due === finish).forEach(mark);
+  return critical.size > 1 ? critical : new Set();
+}
+
+// What the colours and symbols mean (shown under every Gantt chart).
+function ganttLegend(rows) {
+  const groups = [...new Map(rows.filter(row => row.kind === "task" && row.task.group).map(row => [String(row.task.group).split(">")[0].trim() + "|" + row.color, {name:String(row.task.group).split(">").pop().trim(), color:row.color}])).values()];
+  const seen = new Set(), unique = groups.filter(item => !seen.has(item.name) && seen.add(item.name));
+  const swatch = (color, label, css = "") => '<span class="gx-key"><i class="gx-sw ' + css + '" style="' + (color ? "background:" + color : "") + '"></i>' + e(label) + '</span>';
+  const keys = unique.map(item => swatch(item.color, item.name)).join("") +
+    '<span class="gx-key"><i class="gx-sw gx-sw-prog"></i>Done part of a task</span>' +
+    '<span class="gx-key"><i class="gx-sw gx-sw-sum"></i>Group (summary bar)</span>' +
+    '<span class="gx-key"><i class="gx-sw gx-sw-crit"></i>Critical path</span>' +
+    '<span class="gx-key"><i class="gx-sw gx-sw-late"></i>Late</span>' +
+    '<span class="gx-key"><i class="gx-sw gx-sw-soon"></i>Due within ' + GX_SOON + ' days</span>' +
+    '<span class="gx-key"><i class="gx-sw gx-sw-done"></i>Done ✓</span>' +
+    '<span class="gx-key"><i class="gx-dia"></i>Milestone / deadline</span>' +
+    '<span class="gx-key"><i class="gx-todayk"></i>Today</span>' +
+    '<span class="gx-key"><i class="gx-arrowk">→</i>Starts after the task it is linked to</span>';
+  const help = ganttHelp ? '<ul class="gx-help">' +
+    '<li><b>Bar colour</b> shows the phase (for example Design and Construction have different colours). The darker left part is the share already done.</li>' +
+    '<li><b>Black bracket</b> over a phase is its summary: it spans from the first start to the last finish of the tasks inside.</li>' +
+    '<li><b>Red outline = critical path.</b> These tasks are linked one after another with no spare days: if one slips, the project finish slips. Everything else has slack.</li>' +
+    '<li><b>Arrows</b> join a task to the task it must wait for. Change "After" in Settings &gt; Default task lists or in the task to link them.</li>' +
+    '<li><b>Red bar</b> is past its finish date and not done. <b>Orange outline and !</b> means due within ' + GX_SOON + ' days. A <b>green ✓</b> bar is finished and keeps its dates.</li>' +
+    '<li><b>Diamond</b> is the project deadline (or a task with a date but no duration). The <b>red dashed line</b> is today; grey columns are weekends.</li>' +
+    '<li>Durations count working days (Monday to Friday).</li></ul>' : "";
+  return '<div class="gx-legend">' + keys + button(ganttHelp ? "Hide help" : "? How to read", "gantt-help", "text") + '</div>' + help;
+}
+
+// Excel or PDF of the Gantt chart only (the table of tasks with their dates, or the chart as printed).
+function exportGantt(format) {
+  const rows = ganttRows(ganttShown);
+  if (!rows.length) { notify("There is no Gantt chart to export.", true); return false; }
+  const label = ganttShown.length === 1 ? ganttShown[0].code + "-" + ganttShown[0].name : "projects";
+  if (format === "xlsx") {
+    const B = text => ({v:text, s:1}), numbers = rows.numbers ?? new Map();
+    const out = [["ID","Task","Duration (working days)","Start","Finish","Done %","Predecessors"].map(B)];
+    for (const row of rows) out.push([row.no, "".padStart(row.level * 2, " ") + row.name, row.days || "", row.start ? formatDate(row.start) : "", row.end ? formatDate(row.end) : "", row.progress ?? 0,
+      row.kind === "task" ? (row.task.after ?? []).map(id => numbers.get(id)).filter(Boolean).join(", ") : ""]);
+    download(buildXlsx([{name:"Gantt", widths:[6,46,22,14,14,10,14], rows:out}]), "gantt-" + safeName(label) + "-" + today() + ".xlsx");
+    notify("Excel file created.");
+    return true;
+  }
+  const root = document.documentElement, theme = root.dataset.theme, view = main.querySelector(".gx-view");
+  if (!view) { notify("Open the Gantt chart first.", true); return false; }
+  const inner = view.querySelector(".gx-inner");
+  const scale = Math.min(1, 1000 / Math.max(1, inner.scrollWidth));
+  root.dataset.theme = "light";
+  document.body.classList.add("print-gantt");
+  view.classList.add("print-me");
+  inner.style.zoom = scale;
+  const done = () => { document.body.classList.remove("print-gantt"); view.classList.remove("print-me"); inner.style.zoom = ""; root.dataset.theme = theme; window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  notify("In the print window, choose Save as PDF.");
+  setTimeout(() => window.print(), 150);
+  return true;
+}
 
 function ganttTimeline(rows) {
   const dates = rows.flatMap(row => [row.start, row.end, row.top ? row.project.deadline : ""]).filter(Boolean).sort();
@@ -273,6 +344,7 @@ function ganttTimeline(rows) {
   for (let i = 1; i <= rows.length; i++) back += '<line class="gx-line" x1="0" x2="' + full + '" y1="' + i * GX_ROW + '" y2="' + i * GX_ROW + '"/>';
 
   const places = new Map();
+  const critical = new Map([...new Set(rows.map(row => row.project))].map(project => [project.id, gxCritical(project)]));
   let bars = "";
   rows.forEach((row, i) => {
     const y = i * GX_ROW, mid = y + GX_ROW / 2, delay = 'style="animation-delay:' + Math.min(i * 45, 900) + 'ms"';
@@ -294,16 +366,17 @@ function ganttTimeline(rows) {
     const badge = flag ? '<g class="gx-badge' + (left2 < 0 ? " gx-badge-late" : "") + '"><circle cx="' + (noteAt - 11) + '" cy="' + mid + '" r="8"/><text x="' + (noteAt - 11) + '" y="' + (mid + 4) + '" text-anchor="middle">!</text></g>' : "";
     const label = badge + '<text class="gx-note' + (flag ? " gx-note-flag" : "") + '" x="' + noteAt + '" y="' + (mid + 4) + '">' + e(note) + '</text>';
     if (row.kind === "group") {
-      bars += '<g class="gx-grow" ' + delay + '>' + tip + '<path class="gx-summary" d="M' + left + ',' + (y + 9) + 'H' + right + 'V' + (y + 21) + 'L' + (right - 5) + ',' + (y + 16) + 'H' + (left + 5) + 'L' + left + ',' + (y + 21) + 'Z"/>' +
+      bars += '<g class="gx-grow" ' + delay + '>' + tip + '<path class="gx-summary"' + (row.color && !row.top ? ' style="fill:' + row.color + '"' : "") + ' d="M' + left + ',' + (y + 9) + 'H' + right + 'V' + (y + 21) + 'L' + (right - 5) + ',' + (y + 16) + 'H' + (left + 5) + 'L' + left + ',' + (y + 21) + 'Z"/>' +
         (row.progress ? '<rect class="gx-summary-done" x="' + left + '" y="' + (y + 11) + '" width="' + (width * row.progress / 100) + '" height="3"/>' : "") + '</g>' + label;
       return;
     }
     places.set(row.task.id, {left, right, mid, row});
     const dated = row.task.start && row.task.due;
     const late = dated && row.task.due < today() && row.progress < 100;
-    bars += '<g class="gx-bar gx-grow' + (late ? " gx-overdue" : soon ? " gx-soon" : "") + (taskDone(row.task) ? " gx-done" : " gx-st-" + ({"Đang thực hiện":"doing", "Chờ duyệt":"review", "Chưa bắt đầu":"new"}[row.task.status] ?? "none")) + '" ' + delay + ' data-action="gantt-edit" data-id="' + e(row.task.id) + '">' + tip +
-      (dated ? '<rect class="gx-body" x="' + left + '" y="' + (y + 8) + '" width="' + width + '" height="' + (GX_ROW - 16) + '" rx="1.5"/>' +
-        (row.progress ? '<rect class="gx-progress" x="' + left + '" y="' + (y + 12) + '" width="' + (width * row.progress / 100) + '" height="4"/>' : "")
+    const crit = critical.get(row.project.id)?.has(row.task.id);
+    bars += '<g class="gx-bar gx-grow' + (crit ? " gx-crit" : "") + (late ? " gx-overdue" : soon ? " gx-soon" : "") + (taskDone(row.task) ? " gx-done" : " gx-st-" + ({"Đang thực hiện":"doing", "Chờ duyệt":"review", "Chưa bắt đầu":"new"}[row.task.status] ?? "none")) + '" ' + delay + ' data-action="gantt-edit" data-id="' + e(row.task.id) + '">' + tip +
+      (dated ? '<rect class="gx-body" style="fill:' + (late ? "#c0392b" : row.color) + '" x="' + left + '" y="' + (y + 8) + '" width="' + width + '" height="' + (GX_ROW - 16) + '" rx="1.5"/>' +
+        (row.progress ? '<rect class="gx-progress" x="' + left + '" y="' + (y + 8) + '" width="' + (width * row.progress / 100) + '" height="' + (GX_ROW - 16) + '" rx="1.5"/>' : "") + (taskDone(row.task) && width > 18 ? '<text class="gx-check" x="' + (right - 6) + '" y="' + (mid + 4) + '" text-anchor="end">✓</text>' : "")
         : '<path class="gx-mile" d="M' + (left + 6) + ',' + (mid - 7) + 'l7,7l-7,7l-7,-7z"/>') + '</g>' + label;
   });
 
@@ -330,6 +403,7 @@ function ganttView(projects, actions = "") {
     ? "This project has no deadline, so it has no Gantt chart. Set a deadline to show it."
     : "No project has a deadline yet. Open a project, choose Edit project and set its deadline.") + '</p>' +
     (projects.length === 1 && page === "project" ? button("Set deadline", "edit-project", "primary") : "") + (actions ? '<div class="actions">' + actions + '</div>' : "") + '</div>';
+  ganttShown = shown;
   const rows = ganttRows(shown);
   const finishedCount = shown.flatMap(project => project.tasks).filter(taskDone).length;
   const animate = !main.querySelector(".gx-scroll");
@@ -337,13 +411,13 @@ function ganttView(projects, actions = "") {
     Object.keys(GX_ZOOM).map(zoom => button(zoom[0].toUpperCase() + zoom.slice(1), "gantt-zoom", ganttZoom === zoom ? "soft" : "", 'data-zoom="' + zoom + '" aria-pressed="' + (ganttZoom === zoom) + '"')).join("") +
     button(ganttDetail ? "Hide dates" : "Edit dates", "gantt-detail", "text", 'aria-pressed="' + ganttDetail + '"') +
     button("Expand all", "gantt-expand", "text") +
-    button(ganttShowDone ? "Hide done" : "Show done (" + finishedCount + ")", "gantt-done", "text", 'aria-pressed="' + ganttShowDone + '"') + '</div><div class="actions">' + actions +
+    button(ganttShowDone ? "Hide done" : "Show done (" + finishedCount + ")", "gantt-done", "text", 'aria-pressed="' + ganttShowDone + '"') + button("Export PDF", "gantt-export", "text", 'data-format="pdf"') + button("Export Excel", "gantt-export", "text", 'data-format="xlsx"') + '</div><div class="actions">' + actions +
     button(ganttFull ? "⤡ Exit full screen" : "⤢ Full screen", "gantt-full", "", 'aria-pressed="' + ganttFull + '"') + '</div></div>';
   if (!rows.length) return '<div class="gx-view' + (ganttFull ? " gx-full" : "") + '">' + tools + '<p class="empty">Every task is done. Nothing left on the chart.</p></div>';
   const timeline = ganttTimeline(rows);
   return '<div class="gx-view' + (ganttFull ? " gx-full" : "") + '">' + tools + '<div class="gx-scroll' + (animate ? " gx-animate" : "") + '" tabindex="0" aria-label="Gantt chart"><div class="gx-inner">' +
     '<div class="gx-band gx-top"><div class="gx-left"><div class="gx-row gx-header" style="grid-template-columns:' + gxColumns() + ';height:' + gxHeadHeight() + 'px"><span class="gx-num">ID</span><span class="gx-title">Task Name</span><span>Duration</span><span>Start</span><span>Finish</span><span>Predecessors</span></div></div>' + timeline.head + '</div>' +
-    '<div class="gx-band"><div class="gx-left">' + ganttGrid(rows) + '</div>' + timeline.body + '</div></div></div></div>';
+    '<div class="gx-band"><div class="gx-left">' + ganttGrid(rows) + '</div>' + timeline.body + '</div></div></div>' + ganttLegend(rows) + '</div>';
 }
 
 // ---------- actions ----------

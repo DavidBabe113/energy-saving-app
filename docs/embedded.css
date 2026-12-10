@@ -36,7 +36,7 @@
 
 /* no band along the top: Import / Export float on the title line, content starts right under it */
 @media screen and (min-width:761px) {
-  :root.embedded .sidebar { position:absolute; top:0; right:0; left:auto; width:auto; height:48px; background:transparent !important; border:0 !important; box-shadow:none !important; z-index:20; }
+  :root.embedded .sidebar { position:fixed; top:0; right:0; left:auto; width:auto; height:48px; background:transparent !important; border:0 !important; box-shadow:none !important; z-index:20; }
   :root.embedded main { padding-top:58px !important; }
 }
 
@@ -46,4 +46,9 @@
   :root.embedded .sidebar .nav-btn .nav-icon { display:none; }
   :root.embedded .sidebar { gap:10px; align-items:center; padding-right:24px; }
   :root.embedded body > header { border-bottom:0 !important; }
+}
+
+@media screen and (min-width:761px) {
+  :root.embedded .sidebar { background:var(--bg-solid, #fff) !important; border-bottom-left-radius:12px; }
+  :root.embedded[data-theme="dark"] .sidebar { background:#000 !important; }
 }

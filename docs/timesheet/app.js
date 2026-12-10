@@ -1541,6 +1541,8 @@ document.addEventListener("click", event => {
     case "gantt-toggle": { const key = control.dataset.key; if (!ganttClosed.delete(key)) ganttClosed.add(key); redraw(); break; }
     case "gantt-expand": ganttClosed.clear(); redraw(); break;
     case "gantt-done": ganttShowDone = !ganttShowDone; redraw(); break;
+    case "gantt-help": ganttHelp = !ganttHelp; redraw(); break;
+    case "gantt-export": exportGantt(control.dataset.format); break;
     case "gantt-full": setGanttFull(!ganttFull); break;
     case "gantt-edit": { const record = findTask(id); if (record) { projectId = record.project.id; editTaskForm(record.task, control); } break; }
     case "gantt-plan": planDialogFromTemplate(state.projects.find(item => item.id === projectId), control); break;

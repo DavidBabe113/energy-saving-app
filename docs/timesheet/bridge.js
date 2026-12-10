@@ -54,6 +54,8 @@
     // xuất danh sách dự án đang hiện ra Excel hoặc PDF (kèm tiền khi withCost)
     // Export của trang đang mở: trang dự án -> dự án đó, Summary -> Summary, còn lại -> nhật ký giờ
     exportPage(format) {
+      // on the Gantt chart tab the Export buttons export the Gantt chart only
+      if (page === 'project' && projectTab === 'gantt') return exportGantt(format === 'xlsx' ? 'xlsx' : 'pdf');
       const project = page === 'project' ? find(projectId) : null;
       if (project) { if (format === 'xlsx') exportExcel(project, project.tasks, 'project'); else printReport(project, project.tasks); return true; }
       return page === 'summary' ? exportSummary(format) : exportHoursLog(format);

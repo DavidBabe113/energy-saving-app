@@ -790,3 +790,32 @@ section[hidden], .settings-history[hidden] { display:none !important; }
 [data-theme="dark"] .status-select.red { background-color:#4a1c19 !important; color:#ff938a !important; }
 
 .jobmetrics { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)) !important; }
+
+/* Gantt: colours per phase, critical path, legend */
+.gx-legend { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:10px 4px 2px; font-size:12px; color:var(--muted, #636366); }
+.gx-key { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.gx-sw { display:inline-block; width:22px; height:10px; border-radius:2px; background:#999; }
+.gx-sw-prog { background:linear-gradient(90deg, rgba(0,0,0,.45) 55%, #7aa7e0 55%); }
+.gx-sw-sum { height:6px; background:#111; clip-path:polygon(0 0,100% 0,100% 100%,92% 55%,8% 55%,0 100%); }
+.gx-sw-crit { background:#7aa7e0; outline:2px solid #ff3b30; outline-offset:-1px; }
+.gx-sw-late { background:#c0392b; }
+.gx-sw-soon { background:#7aa7e0; outline:2px solid #f59e0b; outline-offset:-1px; }
+.gx-sw-done { background:#7aa7e0; opacity:.6; }
+.gx-dia { width:10px; height:10px; background:#111; transform:rotate(45deg); display:inline-block; }
+[data-theme="dark"] .gx-dia { background:#e8e8e8; }
+.gx-todayk { width:0; height:12px; border-left:2px dashed #e5484d; display:inline-block; }
+.gx-arrowk { font-style:normal; font-weight:700; }
+.gx-help { margin:8px 0 0; padding:12px 18px; border-radius:10px; background:var(--field, #ececef); font-size:13px; line-height:1.55; }
+.gx-bar.gx-crit .gx-body { stroke:#ff3b30; stroke-width:2; }
+.gx-bar .gx-progress { fill:rgba(0,0,0,.42); stroke:none; }
+.gx-bar.gx-done .gx-body { opacity:.6; }
+.gx-bar.gx-done .gx-progress { display:block; }
+.gx-check { fill:#fff; font-size:12px; font-weight:800; pointer-events:none; }
+@media print {
+  body.print-gantt .sidebar, body.print-gantt .page-head, body.print-gantt .gx-tools, body.print-gantt #notice { display:none !important; }
+  body.print-gantt .panel:not(:has(.print-me)), body.print-gantt .metrics, body.print-gantt .gx-wrap ~ * { display:none !important; }
+  body.print-gantt, body.print-gantt .app, body.print-gantt main { display:block !important; background:#fff !important; padding:0 !important; max-width:none; }
+  body.print-gantt .gx-scroll { max-height:none !important; overflow:visible !important; }
+  body.print-gantt * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  @page { size:landscape; margin:8mm; }
+}
