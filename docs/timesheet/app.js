@@ -306,6 +306,12 @@ function initialTheme() {
   try { stored = localStorage.getItem(THEME_KEY); } catch { /* storage blocked */ }
   return stored === "dark" || stored === "light" ? stored : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
+// hours of the week split by job type (GreenViet, Outsource, Private, ...), regular and overtime together
+function weekByJob(record) {
+  const teamOfTask = new Map(state.projects.flatMap(project => project.tasks.map(task => [task.id, project.team || "GreenViet"])));
+  const rows = [...record.regular, ...record.ot].filter(row => row.taskId);
+  return TEAMS.map((team, i) => ({key:i, label:teamLabel(team), total:sum(rows.filter(row => teamOfTask.get(row.taskId) === team).map(rowTotal))}));
+}
 function metric(label, value, id="") {
   return '<div class="panel metric"><span>'+e(label)+'</span><strong'+(id ? ' id="'+id+'"' : "")+'>'+e(value)+'</strong></div>';
 }
@@ -320,8 +326,7 @@ function timesheetHtml() {
   const hasTemplate = previous.regular.some(row => row.taskId) || previous.ot.some(row => row.taskId);
   return '<header class="page-head"><div><h1>Timesheet</h1><p class="subtitle">Enter your hours, then click ✓ to save. Every save is recorded in Settings > History.</p></div></header>'+
     '<div class="ts-grid"><div class="ts-main">'+
-    '<div class="metrics">' +metric("Regular hours",hours(groupTotal(record.regular)),"total-regular")+
-    metric("Overtime",hours(groupTotal(record.ot)),"total-ot")+metric("Week total",hours(groupTotal(record.regular)+groupTotal(record.ot)),"total-week")+'</div>'+
+    '<div class="metrics jobmetrics">' +weekByJob(record).map(item => metric(item.label, hours(item.total), "jt-"+item.key)).join("")+metric("Week total",hours(groupTotal(record.regular)+groupTotal(record.ot)),"total-week")+'</div>'+
     '<section class="panel sheet"><div class="weekbar"><div class="week-date">'+
     button("‹","prev","icon",'aria-label="Previous week"')+
     '<strong>'+formatDate(activeWeek)+' – '+formatDate(addDays(activeWeek,6))+'</strong>'+
@@ -486,9 +491,9 @@ function updateTotals() {
     for (const row of rows) document.getElementById("row-"+row.id).textContent = hours(rowTotal(row));
     DAYS.forEach((_,i) => { document.getElementById("day-"+kind+"-"+i).textContent = hours(dayTotal(rows,i)); });
     document.getElementById("group-"+kind).textContent = hours(groupTotal(rows));
-    document.getElementById("total-"+kind).textContent = hours(groupTotal(rows));
   }
   document.getElementById("total-week").textContent = hours(groupTotal(record.regular)+groupTotal(record.ot));
+  for (const item of weekByJob(record)) { const cell = document.getElementById("jt-"+item.key); if (cell) cell.textContent = hours(item.total); }
 }
 function workLog(ids) {
   return Object.entries(state.weeks).flatMap(([date,record]) => ["regular","ot"].flatMap(kind =>

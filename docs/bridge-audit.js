@@ -147,24 +147,31 @@
   // Import / Export sit on the top line, in the same place and look as the other tabs
   const top = document.createElement('div');
   top.id = 'gvTop';
-  top.innerHTML = '<button type="button" id="gvImp">Import</button><span class="gvx"><button type="button" id="gvExp">Export \u25be</button><div id="gvXl" hidden></div></span>';
+  top.innerHTML = '<button type="button" id="gvSave">Save</button><button type="button" id="gvDel">Delete</button><button type="button" id="gvImp">Import</button><span class="gvx"><button type="button" id="gvExp">Export \u25be</button><div id="gvXl" hidden></div></span>';
   document.body.appendChild(top);
   const topStyle = document.createElement('style');
   topStyle.textContent = '#gvTop{position:fixed;top:0;right:24px;height:48px;z-index:60;display:flex;align-items:center;gap:10px}' +
-    '#gvTop button{font:700 14px inherit;font-family:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:7px 18px;cursor:pointer}' +
+    '#gvTop button{font-weight:700;font-size:14px;font-family:inherit;line-height:1.2;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:7px 18px;cursor:pointer}' +
     '#gvTop button:hover{background:currentColor;mix-blend-mode:normal}#gvTop button:hover{filter:invert(1)}' +
     '#gvTop .gvx{position:relative}#gvXl{position:absolute;right:0;top:calc(100% + 6px);display:grid;gap:2px;min-width:200px;padding:6px;background:Canvas;color:CanvasText;border:1px solid #8884;border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.3)}' +
     '#gvXl button{border:0;text-align:left;border-radius:8px;padding:9px 12px}#gvXl[hidden]{display:none}' +
-    '#bImportS,#bExportS,#bSetS,[data-gv-hide]{display:none!important}';
+    '#gvTop .gvmain{background:CanvasText;color:Canvas}#gvTop button:disabled{opacity:.4;cursor:default}#bImportS,#bExportS,#bSetS,[data-gv-hide]{display:none!important}';
   document.head.appendChild(topStyle);
   const scVisible = () => !!document.querySelector('#scr:not([hidden])');
   const byText = text => [...document.querySelectorAll('#scr button')].find(b => b.textContent.trim().startsWith(text));
   const sync = () => {
     const sc = scVisible();
     if ($('gvImp').hidden !== sc) $('gvImp').hidden = sc;
+    ['gvSave', 'gvDel'].forEach(id => { if ($(id).hidden !== !sc) $(id).hidden = !sc; });
+    const save = byText('Save'), del = byText('Delete');
+    [save, del].forEach(b => b?.setAttribute('data-gv-hide', ''));
+    if (del) $('gvDel').disabled = del.disabled;
+    $('gvSave').classList.add('gvmain');
     ['Export Excel', 'Export CSV'].forEach(t => byText(t)?.setAttribute('data-gv-hide', ''));
   };
   function $(id) { return document.getElementById(id); }
+  $('gvSave').onclick = () => byText('Save')?.click();
+  $('gvDel').onclick = () => byText('Delete')?.click();
   $('gvImp').onclick = () => document.getElementById('bImportS')?.click();
   $('gvExp').onclick = ev => {
     ev.stopPropagation();

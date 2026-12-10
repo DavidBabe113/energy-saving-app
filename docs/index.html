@@ -29,6 +29,7 @@
     nav button[aria-selected="true"] { background:var(--ink); color:var(--invert); }
     #projBar { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; padding:14px 24px 12px; border-bottom:1px solid var(--line); background:var(--bg); }
     #projBar[hidden] { display:none; }
+    #projBar .pb-tool:empty { display:none; }
     /* Tasks and Energy Saving: the title shares the top line with their own Import / Export buttons */
     @media (min-width:761px) {
       .main { position:relative; }
@@ -281,6 +282,22 @@
             });
           }
           root.dataset.theme = theme;
+          if (name === 'timesheet') {
+            // pages of the Timesheet frame (Summary, Timesheet, Projects, Settings): their heading moves to the shared top bar
+            const doc = frame.contentDocument;
+            const update = () => {
+              const projNav = document.querySelector('#projNav');
+              if (frame.hidden || !projNav.hidden) return;
+              const head = doc.querySelector('main .page-head:not(.project-head) h1');
+              const bar = document.querySelector('#projBar');
+              if (!head) return;
+              bar.hidden = false; bar.classList.add('over');
+              if (bar.querySelector('h1').textContent !== head.textContent) bar.querySelector('h1').textContent = head.textContent;
+              bar.querySelector('.pb-tool').textContent = '';
+            };
+            window.gvMirror = update;
+            new MutationObserver(update).observe(doc.body, { childList: true, subtree: true });
+          }
           // đổi chế độ trong Settings của từng phần thì cả khung đổi theo
           new MutationObserver(() => { if (!root.dataset.theme) root.dataset.theme = theme; else if (root.dataset.theme !== theme) setTheme(root.dataset.theme); })
             .observe(root, { attributes: true, attributeFilter: ['data-theme'] });
@@ -331,6 +348,7 @@
       const lit = keep ? 'projects' : name;
       document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.app === lit));
       document.title = APPS[name] + ' - Project Management';
+      if (frameName === 'timesheet') setTimeout(() => window.gvMirror?.(), 60);
       if (location.hash !== '#' + lit) history.replaceState(history.state, '', '#' + lit);
       if (name === 'projects') Hub.refresh();
     }

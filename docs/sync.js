@@ -47,9 +47,23 @@
     $('gMsg').textContent = '';
   };
 
+  // one language for everything: stored once, then handed to Energy Saving and LEED O&M
+  function setLangKeys(l) { localStorage.setItem('pm.lang', l); localStorage.setItem('gv-energy-lang', l); localStorage.setItem('gv-om-lang', l); }
+  function applyLang(l) {
+    setLangKeys(l);
+    const en = document.querySelector('iframe[name=energy]')?.contentDocument?.querySelector('#settingsDlg input[name=lang][value=' + l + ']');
+    if (en) en.click();                                                  // Energy saves its data, then reloads itself in the new language
+    const om = document.querySelector('iframe[name=audit]')?.contentDocument;
+    const b = om?.getElementById('bLang');
+    if (b && om.documentElement.lang !== l && !(b.textContent.includes('English') === (l === 'vi'))) b.click();
+  }
+  if (localStorage.getItem('pm.lang')) setLangKeys(localStorage.getItem('pm.lang'));
+
   // ---------- local data ----------
   const meta = () => { try { return JSON.parse(localStorage.getItem(META) || '{}'); } catch { return {}; } };
   const saveMeta = m => localStorage.setItem(META, JSON.stringify(m));
+  const sortKeys = v => Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortKeys(v[k])])) : v;
+  const canon = text => JSON.stringify(sortKeys(JSON.parse(text)));      // the cloud stores JSON with its own key order, so compare in a fixed order
   const hash = text => { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0; return String(h) + ':' + text.length; };
   const idb = () => new Promise((resolve, reject) => {
     const req = indexedDB.open('gv-report-om', 1);
@@ -62,13 +76,13 @@
     const out = {};
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (!SKIP.test(k)) out['ls:' + k] = JSON.stringify({ s: localStorage.getItem(k) });
+      if (!SKIP.test(k)) out['ls:' + k] = canon(JSON.stringify({ s: localStorage.getItem(k) }));
     }
     try {
       const db = await idb();
       await new Promise(resolve => {
         const store = db.transaction('kv').objectStore('kv'), keys = store.getAllKeys(), vals = store.getAll();
-        vals.onsuccess = () => { keys.result.forEach((k, i) => { const t = plain(vals.result[i]); if (t) out['idb:' + k] = JSON.stringify({ v: JSON.parse(t) }); }); resolve(); };
+        vals.onsuccess = () => { keys.result.forEach((k, i) => { const t = plain(vals.result[i]); if (t) out['idb:' + k] = canon(JSON.stringify({ v: JSON.parse(t) })); }); resolve(); };
         vals.onerror = resolve;
       });
       db.close();
@@ -93,7 +107,7 @@
       gear.id = 'gear'; gear.type = 'button'; gear.title = 'Settings'; gear.setAttribute('aria-label', 'Settings'); gear.textContent = '⚙';
       foot.appendChild(gear);
       panel = document.createElement('div'); panel.id = 'acct'; panel.hidden = true;
-      panel.innerHTML = '<h3>Settings</h3><div class="em" id="acctEmail"></div><div id="acctState"></div><button type="button" id="gTheme"></button><button type="button" id="gTs">Timesheet settings</button><button type="button" id="gEn">Energy settings</button><button type="button" id="gOm">LEED O&amp;M settings</button><button type="button" id="gOut">Sign out</button>';
+      panel.innerHTML = '<h3>Settings</h3><div class="em" id="acctEmail"></div><div id="acctState"></div><button type="button" id="gTheme"></button><button type="button" id="gTs">Timesheet settings</button><button type="button" id="gLang"></button><button type="button" id="gExp">Expenses settings</button><button type="button" id="gOut">Sign out</button>';
       document.body.appendChild(panel);
       gear.onclick = ev => { ev.stopPropagation(); panel.hidden = !panel.hidden; };
       document.addEventListener('click', ev => { if (!panel.hidden && ev.target.id !== 'theme' && !panel.contains(ev.target)) panel.hidden = true; });
@@ -102,8 +116,15 @@
       mode();
       const open = (app, button) => { panel.hidden = true; window.gvShow?.(app); let tries = 0; const t = setInterval(() => { const b = document.querySelector('iframe[name=' + app + ']')?.contentDocument?.querySelector(button); if (b || ++tries > 30) { clearInterval(t); b?.click(); } }, 150); };
       $('gTs').onclick = () => open('timesheet', '#settings-btn');
-      $('gEn').onclick = () => open('energy', '#btnSettings');
-      $('gOm').onclick = () => open('audit', '#bSetS');
+      $('gExp').onclick = () => open('chitieu', '#openSettings');
+      const lang = () => localStorage.getItem('pm.lang') || localStorage.getItem('gv-energy-lang') || 'en';
+      const showLang = () => { $('gLang').textContent = 'Language: ' + (lang() === 'vi' ? 'Tiếng Việt' : 'English') + '  (switch)'; };
+      showLang();
+      $('gLang').onclick = () => {
+        const next = lang() === 'vi' ? 'en' : 'vi';
+        applyLang(next);
+        showLang();
+      };
       $('gTheme').onclick = () => { document.getElementById('theme').click(); setTimeout(mode, 50); };
     }
     $('acctEmail').textContent = user ? user.email : '';
@@ -115,7 +136,7 @@
     const m = meta(), local = await snapshot();
     let changed = 0;
     for (const row of data) {
-      const text = JSON.stringify(row.value), mine = m[row.key];
+      const text = canon(JSON.stringify(row.value)), mine = m[row.key];
       if (local[row.key] === text) { m[row.key] = { h: hash(text), at: row.updated_at }; continue; }
       const dirty = mine && local[row.key] && hash(local[row.key]) !== mine.h;     // edited here since the last sync
       if (dirty && mine.at >= row.updated_at) continue;
@@ -137,10 +158,20 @@
       const part = rows.slice(i, i + 20);
       const { error } = await sb.from(TABLE).upsert(part, { onConflict: 'user_id,key' });
       if (error) throw error;
-      part.forEach(r => { m[r.key] = { h: hash(JSON.stringify(r.value)), at: r.updated_at }; });
+      part.forEach(r => { m[r.key] = { h: hash(canon(JSON.stringify(r.value))), at: r.updated_at }; });
     }
     saveMeta(m);
     return rows.length;
+  }
+  function toast() {
+    if ($('syncToast')) return;
+    const t = document.createElement('div');
+    t.id = 'syncToast';
+    t.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:9500;padding:10px 14px;border-radius:12px;background:#1c1c1f;color:#fff;border:1px solid #444;font:600 13px system-ui;display:flex;gap:12px;align-items:center';
+    t.innerHTML = 'Updated on another device <button style="all:unset;cursor:pointer;text-decoration:underline">Reload</button><button style="all:unset;cursor:pointer;opacity:.6">×</button>';
+    t.children[0].onclick = () => location.reload();
+    t.children[1].onclick = () => t.remove();
+    document.body.appendChild(t);
   }
   async function cycle(first) {
     if (busy) return;
@@ -148,7 +179,7 @@
     try {
       const got = await pull();
       if (got && first && !sessionStorage.getItem('gvsync.reloaded')) { sessionStorage.setItem('gvsync.reloaded', '1'); location.reload(); return; }
-      if (got && !first) { location.reload(); return; }
+      if (got && !first) toast();
       await push();
       note('Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     } catch (err) { note('Sync failed: ' + (err.message || err)); }

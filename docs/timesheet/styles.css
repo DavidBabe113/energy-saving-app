@@ -788,3 +788,5 @@ section[hidden], .settings-history[hidden] { display:none !important; }
 [data-theme="dark"] .status-select.blue { background-color:#14304f !important; color:#8cc4ff !important; }
 [data-theme="dark"] .status-select.amber { background-color:#43320a !important; color:#ffd067 !important; }
 [data-theme="dark"] .status-select.red { background-color:#4a1c19 !important; color:#ff938a !important; }
+
+.jobmetrics { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)) !important; }

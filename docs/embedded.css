@@ -29,3 +29,21 @@
 :root.embedded #settings-btn, :root.embedded #btnSettings { display:none !important; }
 
 :root.embedded #saved { display:none !important; }
+
+/* the page heading (Summary, Timesheet, Projects, Settings) is shown in the shared top bar */
+:root.embedded main .page-head:not(.project-head) h1 { display:none !important; }
+:root.embedded main .page-head:not(.project-head) { margin-bottom:12px; }
+
+/* no band along the top: Import / Export float on the title line, content starts right under it */
+@media screen and (min-width:761px) {
+  :root.embedded .sidebar { position:absolute; top:0; right:0; left:auto; width:auto; height:48px; background:transparent !important; border:0 !important; box-shadow:none !important; z-index:20; }
+  :root.embedded main { padding-top:58px !important; }
+}
+
+/* same pill buttons for Import / Export / Save on every tool; no lines along the top */
+@media screen and (min-width:761px) {
+  :root.embedded .sidebar .nav-btn, :root.embedded .sidebar .gv-xmenu > summary { display:inline-flex; align-items:center; width:auto; border:1px solid currentColor !important; border-radius:999px !important; padding:6px 16px !important; font:700 14px/1.2 inherit; font-family:inherit; background:transparent; }
+  :root.embedded .sidebar .nav-btn .nav-icon { display:none; }
+  :root.embedded .sidebar { gap:10px; align-items:center; padding-right:24px; }
+  :root.embedded body > header { border-bottom:0 !important; }
+}
