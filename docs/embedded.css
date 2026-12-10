@@ -38,7 +38,7 @@
 :root.embedded { --hdr:#fff; }
 :root.embedded[data-theme="dark"] { --hdr:#000; }
 @media screen {
-  :root.embedded .sidebar { position:fixed; top:0; left:0; right:0; width:auto; height:112px; z-index:20; display:flex; flex-direction:row; justify-content:flex-end; align-items:center; gap:10px; padding:0 24px; background:var(--hdr) !important; border:0 !important; }
+  :root.embedded .sidebar { position:absolute; top:0; left:0; right:0; width:auto; height:112px; z-index:20; display:flex; flex-direction:row; justify-content:flex-end; align-items:center; gap:10px; padding:0 24px; background:var(--hdr) !important; border:0 !important; }
   :root.embedded .sidebar ~ main { padding-top:112px !important; }
   :root.embedded .sidebar .nav-btn, :root.embedded .sidebar .gv-xmenu > summary { display:inline-flex; width:auto; border:1px solid currentColor !important; border-radius:999px !important; padding:7px 16px !important; font:700 14px/1.2 inherit; font-family:inherit; background:transparent; }
   :root.embedded .sidebar .nav-btn .nav-icon { display:none; }

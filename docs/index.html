@@ -322,6 +322,7 @@
               bar.querySelector('.pb-tool').textContent = '';
             };
             window.gvMirror = update;
+            frame.contentWindow.addEventListener('scroll', followScroll, { passive: true });
             new MutationObserver(update).observe(doc.body, { childList: true, subtree: true });
           }
           // đổi chế độ trong Settings của từng phần thì cả khung đổi theo
@@ -354,6 +355,12 @@
       });
     }
 
+    // tiêu đề lớn vẽ đè lên khung Timesheet: cuộn theo trang trong khung
+    function followScroll() {
+      const frame = document.querySelector('iframe[name=timesheet]'), bar = document.querySelector('#projBar');
+      const y = frame && !frame.hidden && getComputedStyle(bar).position === 'absolute' ? frame.contentWindow.scrollY : 0;
+      bar.style.transform = y ? `translateY(-${y}px)` : '';
+    }
     function show(name, keep) {
       if (!APPS[name]) name = 'summary';
       const frameName = FRAME[name];
@@ -376,6 +383,7 @@
       document.title = APPS[name] + ' - Project Management';
       if (frameName === 'timesheet') setTimeout(() => window.gvMirror?.(), 60);
       if (location.hash !== '#' + lit) history.replaceState(history.state, '', '#' + lit);
+      followScroll();
       if (name === 'projects') Hub.refresh();
     }
     window.gvShow = show;
