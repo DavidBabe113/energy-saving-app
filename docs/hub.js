@@ -63,6 +63,9 @@ const Hub = (() => {
     const search = key($('#hubSearch').value);
     const shown = rows.filter(r => (team === 'All' || teamOf(r) === team) && key(`${r.name} ${r.ts?.code || ''} ${r.ts?.type || ''} ${r.energy[0]?.type || ''}`).includes(search));
     shownRows = shown;
+    // chỉ hiện Scorecard khi có dự án LEED BD+C, LEED O&M khi có dự án LEED O+M
+    const isBdc = r => /BD\+C/.test(typeOf(r)), isOm = r => /O\+M/.test(typeOf(r));
+    const anyBdc = shown.some(isBdc), anyOm = shown.some(isOm);
     const total = f => shown.reduce((s, r) => s + (f(r) || 0), 0);
     const card = (label, value, what) => `<button type="button" class="card" data-card="${what}"><span>${label}</span><b>${value}</b></button>`;
     $('#hubTotals').innerHTML = card('Projects', shown.length, 'projects')
@@ -71,7 +74,7 @@ const Hub = (() => {
       + (team === 'Outsource' ? card('Outsource cost', num(total(r => r.ts?.cost), 0) + ' ₫', 'cost') + card('Not paid yet', num(total(r => r.ts?.unpaid), 0) + ' ₫', 'unpaid') : '')
       + card('Overdue tasks', total(r => r.ts?.late), 'late')
       + card('With energy calculation', shown.filter(r => r.energy.length).length, 'energy')
-      + card('With scorecard', shown.filter(r => r.sc).length, 'sc');
+      + (anyBdc ? card('With scorecard', shown.filter(r => isBdc(r) && r.sc).length, 'sc') : '');
     const open = unpaid().length;
     $('#hubPay').hidden = team !== 'Outsource';
     $('#hubPay').textContent = 'Payment status' + (open ? ` (${open} unpaid)` : '');
@@ -81,11 +84,12 @@ const Hub = (() => {
       return `<tr data-i="${i}"${{ ok: ' class="done"', doing: ' class="doing"', bad: ' class="late"' }[statusOf(t)[1]] || ''}><td><b>${esc(t?.code || '-')}</b></td><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.type ? t.type + (t.type === 'LEED BD+C' ? ' · ?' : '') : e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
         + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<button type="button" class="st ${t.paid ? 'ok' : 'doing'}" data-pay-detail="${i}" title="Which part is paid">${t.payLabel}${t.paid && t.paidDate ? ' ' + dmy(t.paidDate) : ''}</button>` : '-'}</td>` : '')
         + `<td>${e ? esc(e.revision) + (e.base ? ` · ${num(e.saving * 100)}%` : '') + (e.points && e.points !== '-' ? ` · ${esc(e.points)} pts` : '') + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
-        + `<td>${/BD\+C/.test(t?.type || '') ? (r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : '0 pts') : [r.om ? 'Report' : '', r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : ''].filter(Boolean).join(' · ') || '-'}</td>`
+        + (anyBdc ? `<td>${isBdc(r) ? (r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : '0 pts') : '-'}</td>` : '')
+        + (anyOm ? `<td>${isOm(r) && r.om ? 'Report' : '-'}</td>` : '')
         + `<td class="acts"><button data-act="menu" class="icon" title="Open tools" aria-label="Open tools of ${esc(r.name)}">⋯</button></td></tr>`;
     }).join('');
     $('#hubTable').innerHTML = shown.length
-      ? '<table><thead><tr><th>Code</th><th>Project</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy</th><th>O&amp;M · Scorecard</th><th></th></tr></thead><tbody>' + body + '</tbody></table>'
+      ? '<table><thead><tr><th>Code</th><th>Project</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy</th>' + (anyBdc ? '<th>Scorecard</th>' : '') + (anyOm ? '<th>LEED O&amp;M</th>' : '') + '<th></th></tr></thead><tbody>' + body + '</tbody></table>'
       : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click + to add one.'}</p>`;
   }
 
