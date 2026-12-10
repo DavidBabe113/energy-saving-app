@@ -200,8 +200,11 @@ function ganttRows(projects) {
 // next to a two-tier timeline, with the dates written after every bar.
 const gxDate = date => date ? formatDate(date) : "";
 const gxShort = date => { const day = fromIso(date); return day.getDate() + " " + MONTHS[day.getMonth()] + (day.getFullYear() !== fromIso(today()).getFullYear() ? " " + String(day.getFullYear()).slice(2) : ""); };
-const gxColumns = () => "44px 250px 74px 96px 96px 96px";
-const gxGridWidth = () => 656;
+// the table beside the bars shrinks on a phone: name only when held upright, name + dates when turned sideways
+const gxMode = () => window.innerWidth < 600 ? "phone" : window.innerHeight < 500 ? "land" : "wide";
+const GX_COLS = {phone:[26, 128], land:[26, 150, 78, 78], wide:[44, 250, 74, 96, 96, 96]};
+const gxColumns = () => GX_COLS[gxMode()].map(width => width + "px").join(" ");
+const gxGridWidth = () => sum(GX_COLS[gxMode()]);
 const gxHeadHeight = () => 46;
 const GX_SOON = 7;        // a task due within this many days is flagged
 // days left until the finish date of an unfinished task (negative: late), or null
@@ -445,7 +448,7 @@ function ganttView(projects, actions = "") {
     button(ganttFull ? "⤡ Exit full screen" : "⤢ Full screen", "gantt-full", "", 'aria-pressed="' + ganttFull + '"') + '</div></div>';
   if (!rows.length) return '<div class="gx-view' + (ganttFull ? " gx-full" : "") + '">' + tools + '<p class="empty">Every task is done. Nothing left on the chart.</p></div>';
   const timeline = ganttTimeline(rows);
-  return '<div class="gx-view' + (ganttFull ? " gx-full" : "") + '">' + tools + '<div class="gx-scroll' + (animate ? " gx-animate" : "") + '" tabindex="0" aria-label="Gantt chart"><div class="gx-inner">' +
+  return '<div class="gx-view gx-' + gxMode() + (ganttFull ? " gx-full" : "") + '">' + tools + '<div class="gx-scroll' + (animate ? " gx-animate" : "") + '" tabindex="0" aria-label="Gantt chart"><div class="gx-inner">' +
     '<div class="gx-band gx-top"><div class="gx-left"><div class="gx-row gx-header" style="grid-template-columns:' + gxColumns() + ';height:' + gxHeadHeight() + 'px"><span class="gx-num">ID</span><span class="gx-title">Task Name</span><span>Duration</span><span>Start</span><span>Finish</span><span>Predecessors</span></div></div>' + timeline.head + '</div>' +
     '<div class="gx-band"><div class="gx-left">' + ganttGrid(rows) + '</div>' + timeline.body + '</div></div></div>' + ganttLegend(rows) + '</div>';
 }
@@ -506,3 +509,7 @@ function saveTemplateDialog(project, opener) {
   openDialog("Save as template", '<p>Make this project the master schedule. Replace the <strong>' + e(typeLabel(key)) + '</strong> template, or the template of every project type, with the ' + project.tasks.length + ' task(s) of this project: groups, durations, order and prices. Dates are not copied.</p>' +
     '<div class="dialog-actions">' + button("Cancel", "cancel") + button("Replace this template only", "gantt-save-template-confirm", "", 'data-id="' + e(project.id) + '"') + button("Use for ALL project types", "gantt-save-template-confirm", "primary", 'data-id="' + e(project.id) + '" data-all="1"') + '</div>', opener);
 }
+
+// redraw when the phone is turned, so the Gantt table fits the new width
+let gxLastMode = gxMode();
+window.addEventListener("resize", () => { const mode = gxMode(); if (mode === gxLastMode) return; gxLastMode = mode; if (document.querySelector(".gx-view")) redraw(); });

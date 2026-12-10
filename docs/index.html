@@ -162,6 +162,16 @@
       /* simple and light: no motion, blur, shadows or animated background */
     *, *::before, *::after { animation:none !important; transition:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; box-shadow:none !important; }
     #hub::before { display:none !important; }
+      /* phone turned sideways: little height, so a slimmer menu and title line */
+    @media (orientation:landscape) and (max-height:500px) {
+      .side { flex-basis:132px; padding:8px 6px; gap:6px; overflow-y:auto; }
+      .side button, .side a { padding-top:6px; padding-bottom:6px; font-size:12px; }
+      #projBar.over { height:48px; padding-left:14px; background:var(--bg); }
+      #projBar.over h1 { font-size:20px; }
+      #hub h1 { font-size:24px; }
+      .brand { font-size:12px; gap:6px; padding:2px; }
+      .brand img { width:24px; height:24px; }
+    }
   </style>
 </head>
 <body>

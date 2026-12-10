@@ -1,8 +1,10 @@
 'use strict';
-// LOCAL build: settings gear only (no sign-in, no cloud). Original header: sign-in gate + cloud sync. Everything the apps keep in this browser (localStorage and the
+// Sign-in gate + cloud sync. Everything the apps keep in this browser (localStorage and the
 // LEED O&M IndexedDB) is copied to the signed-in user's own rows in Supabase (row level security),
 // so the same data shows on every device. Nothing is readable without signing in.
 (() => {
+  const URL_ = 'https://kaznoxqxkfnelvotxqqt.supabase.co';
+  const KEY = 'sb_publishable_Eg_DlWDOOjc0iC-ANP0V0A_sVnpznLw';   // publishable key: safe to ship, data is protected by RLS
   const TABLE = 'gvpm_store';
   const SKIP = /^(sb-|gvsync)|theme|gkey|gmodel|gv-om-cur|gv-om-lang/;
   const META = 'gvsync.meta';
@@ -141,7 +143,8 @@
       if (local[row.key] === text) { m[row.key] = { h: hash(text), at: row.updated_at }; continue; }
       const dirty = mine && local[row.key] && hash(local[row.key]) !== mine.h;     // edited here since the last sync
       if (dirty && mine.at >= row.updated_at) continue;
-      if (!mine && local[row.key]) localStorage.setItem('gvsync.backup.' + row.key, local[row.key]);   // first sync: keep the old copy
+      // never lose an edit silently: keep a copy of what is about to be replaced when this device has no history or unsent changes
+      if (local[row.key] && (!mine || dirty)) try { localStorage.setItem('gvsync.backup.' + row.key, local[row.key]); } catch {}
       await apply(row.key, row.value);
       m[row.key] = { h: hash(text), at: row.updated_at };
       changed++;
@@ -199,8 +202,22 @@
     document.addEventListener('visibilitychange', () => cycle(false));      // also when leaving the tab, so the last edits reach the cloud
   }
 
-  // local copy: no sign-in, no cloud. Everything stays in this browser on this computer.
-  gate.remove();
-  note('Saved on this computer only');
-  document.getElementById('gOut')?.remove();
+  const lib = document.createElement('script');
+  lib.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+  lib.onload = async () => {
+    sb = window.supabase.createClient(URL_, KEY);
+    const { data } = await sb.auth.getSession();
+    if (data.session) { start(data.session); return; }
+    gate.querySelector('form').onsubmit = async ev => {
+      ev.preventDefault();
+      $('gMsg').textContent = '';
+      const email = $('gEmail').value.trim(), password = $('gPass').value;
+      const res = creating ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+      if (res.error) { $('gMsg').textContent = res.error.message; return; }
+      if (!res.data.session) { $('gMsg').style.color = '#8ee09a'; $('gMsg').textContent = 'Check your email to confirm, then sign in.'; return; }
+      start(res.data.session);
+    };
+  };
+  lib.onerror = () => { $('gMsg').textContent = 'Cannot reach the sign-in service. Check the internet connection.'; };
+  document.head.appendChild(lib);
 })();

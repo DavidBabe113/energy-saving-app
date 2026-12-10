@@ -846,3 +846,31 @@ section[hidden], .settings-history[hidden] { display:none !important; }
 [data-theme="dark"] .la-box.late { background:#3a1618; color:#ffb4b4; }
 [data-theme="dark"] .la-box.soon { background:#3a2a10; color:#ffd699; }
 .la-box .late-chip { padding:0 7px; font-size:11px; min-height:0; height:18px; border-radius:999px; border:1px solid currentColor; background:transparent; color:inherit; }
+
+/* phone: narrow Gantt table, comfortable touch targets, upright and sideways */
+.gx-phone .gx-row > :nth-child(n+3) { display:none; }
+.gx-land .gx-row > :nth-child(3), .gx-land .gx-row > :nth-child(6) { display:none; }
+.gx-phone .gx-name, .gx-land .gx-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+@media (max-width:620px) {
+  .gx-tools, .gx-tools .actions { gap:6px; }
+  .gx-tools .btn { padding:6px 10px; font-size:12px; }
+  .gx-legend { font-size:11px; gap:6px 10px; }
+  .tp-fields { grid-template-columns:1fr; }
+  .metrics { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:8px; }
+  .metrics .metric strong { font-size:20px; }
+  .doc-item { flex-direction:column; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .metrics { grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:8px; }
+  .metrics .metric { padding:8px 10px; }
+  .metrics .metric strong { font-size:18px; }
+}
+@media (max-width:620px) {
+  /* phone upright: a narrow task column so three days fit; the Gantt tools scroll sideways instead of stacking */
+  .sheet th:first-child, .sheet td:first-child { width:132px !important; min-width:132px !important; max-width:132px; padding-left:8px; position:sticky; left:0; z-index:1; background:var(--panel, Canvas); }
+  .sheet th:not(:first-child), .sheet td:not(:first-child) { min-width:74px; padding-left:3px; padding-right:3px; }
+  .gx-tools, .gx-tools .actions { flex-wrap:nowrap; overflow-x:auto; max-width:100%; }
+  .gx-tools { flex-direction:column; align-items:stretch; }
+  .gx-tools .btn { flex:none; }
+}
+@media (max-width:620px) { .sheet table { min-width:760px; } .sheet .project-col { width:132px; } }

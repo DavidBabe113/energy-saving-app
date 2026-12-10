@@ -648,17 +648,6 @@ function logTable(logs) {
     (entry.kind==="ot"?"OT":"Regular")+'</td><td class="total">'+hours(entry.value)+'</td><td class="note-cell">'+e(entry.note||"—")+'</td></tr>').join(""):
     '<tr><td colspan="5" class="empty">No hours logged for this project yet.</td></tr>')+'</tbody></table>';
 }
-function taskBody(task, logs) {
-  const logged = loggedCents(logs, task);
-  return '<div class="detail task-detail">'+badge(statusLabel(task.status),statusTone(task.status))+
-    '<dl><dt>Owner</dt><dd>'+e(task.owner||"—")+'</dd><dt>Due</dt><dd>'+(task.due?formatDate(task.due):"—")+
-    '</dd><dt>Hours logged</dt><dd>'+hours(logged)+'</dd><dt>Used / budget</dt><dd>'+(budgetBadge(task,logged)||"No budget")+'</dd><dt>Multiplier</dt><dd>'+mult(taskMultiplier(task))+'</dd><dt>Final hours</dt><dd><strong>'+hours(finalCents(logged,task))+'</strong></dd><dt>Price / h</dt><dd>'+(taskPrice(task)?money(taskPrice(task)):"—")+'</dd><dt>Cost</dt><dd><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></dd></dl>'+
-    button("Log hours","log-task","primary",'data-id="'+e(task.id)+'"')+
-    button(state.favorites.includes(task.id)?"Unpin":"Pin task","favorite","",'data-id="'+e(task.id)+'"')+
-    button("Edit task","edit-task","",'data-id="'+e(task.id)+'"')+
-    button("Export Excel","export-xlsx","",'data-scope="task" data-id="'+e(task.id)+'"')+
-    button("Export PDF","export-pdf","",'data-scope="task" data-id="'+e(task.id)+'"')+'</div>';
-}
 // ---------- task page: one full page per task ----------
 const docLink = path => /^https?:\/\//i.test(path) ? '<a href="'+e(path)+'" target="_blank" rel="noopener">Open link</a>' : "";
 function docRow(task, doc, withTask = false) {
@@ -687,13 +676,7 @@ function docsTab(project) {
   const rows = project.tasks.flatMap(task => (task.docs ?? []).map(doc => docRow(task, doc, true)));
   return '<div class="docs-tab"><input id="doc-search" type="search" placeholder="Search documents by name, path or task" aria-label="Search documents"><ul class="doc-list">'+(rows.length ? rows.join("") : '<li class="empty">No document saved in this project yet. Open a task and save the path of a finished document.</li>')+'</ul></div>';
 }
-// Click anywhere on a task row to see its details in a window (the controls inside the row keep working).
-function taskDialog(id, opener) {
-  const project = state.projects.find(item => item.id === projectId), task = project?.tasks.find(item => item.id === id);
-  if (!task) return;
-  openDialog(task.name, taskBody(task, projectStats(project).logs), opener);
-  modal.dataset.kind = "task";
-}
+// Click anywhere on a task row to open its page (the controls inside the row keep working).
 const openTaskRow = event => {
   const row = event.target.closest("tr[data-open-task]");
   if (!row || event.target.closest("select,input,button,a,label")) return;
@@ -703,12 +686,6 @@ const openTaskRow = event => {
 };
 document.addEventListener("click", openTaskRow);
 document.addEventListener("keydown", openTaskRow);
-// A button inside the task window closes it first, so the next window can open
-modal.addEventListener("click", event => {
-  const control = event.target.closest("[data-action]");
-  if (modal.dataset.kind === "task" && control && control.dataset.action !== "cancel") modal.close();
-}, true);
-modal.addEventListener("close", () => { delete modal.dataset.kind; });
 
 // ---------- Summary ----------
 const SOON_DAYS = 7;
