@@ -23,3 +23,9 @@
 :root.embedded #projectList, :root.embedded #btnCopy { display:none !important; }
 /* tên dự án và tên công cụ hiện ở thanh tiêu đề chung của khung ngoài */
 :root.embedded #projectBarName, :root.embedded .project-head h1 { display:none !important; }
+
+/* texts that explain the page are removed; Settings live in the shared gear at the bottom left */
+:root.embedded .page-head .subtitle, :root.embedded p.subtitle { display:none !important; }
+:root.embedded #settings-btn, :root.embedded #btnSettings { display:none !important; }
+
+:root.embedded #saved { display:none !important; }

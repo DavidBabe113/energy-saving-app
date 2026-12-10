@@ -13,7 +13,7 @@
 
   window.gvBridge = {
     types: () => TYPES.map(value => ({ value, label: typeLabel(value) })),
-    teams: () => TEAMS,
+    teams: () => [...TEAMS],
     ratings: () => RATINGS,
     list: () => state.projects.map(p => {
       const s = projectStats(p);

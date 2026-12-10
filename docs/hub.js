@@ -18,6 +18,10 @@ const Hub = (() => {
     const mine = ++run;
     const [ts, en, au] = await Promise.all([tool('timesheet'), tool('energy'), tool('audit').catch(() => null)]);
     const timesheet = ts.list(), energy = await en.list();
+    // the job-type filter follows the list kept in Timesheet Settings
+    const picker = $('#hubTeam');
+    picker.innerHTML = [...ts.teams().map(t => `<option value="${esc(t)}">${esc(t === 'Personal' ? 'Private' : t)}</option>`), '<option value="All">All</option>'].join('');
+    picker.value = team;
     const om = au ? await au.list().catch(() => noOm) : noOm;
     if (mine !== run) return;
     const map = new Map();
@@ -82,7 +86,7 @@ const Hub = (() => {
     const dlg = $('#hubDialog'), form = dlg.querySelector('form');
     form.reset();
     form.type.innerHTML = ts.types().map(t => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('');
-    form.team.innerHTML = ts.teams().map(t => `<option${t === team ? ' selected' : ''}>${esc(t)}</option>`).join('');
+    form.team.innerHTML = ts.teams().map(t => `<option value="${esc(t)}"${t === team ? ' selected' : ''}>${esc(t === 'Personal' ? 'Private' : t)}</option>`).join('');
     form.rating.innerHTML = ts.ratings().map(r => `<option>${esc(r)}</option>`).join('');
     form.querySelector('#ratingRow').hidden = form.type.value !== 'LEED BD+C';
     form.code.placeholder = nextCode();
@@ -182,7 +186,7 @@ const Hub = (() => {
     const exportList = async format => {
       const ids = shownRows.map(r => r.ts?.id).filter(Boolean);
       if (!ids.length) { message('No project to export.'); return; }
-      const label = { GreenViet: 'GreenViet', Outsource: 'Outsource', Personal: 'Private', All: 'All' }[team];
+      const label = team === 'Personal' ? 'Private' : team;
       const ts = await tool('timesheet');
       // PDF: cửa sổ in mở trong khung Timesheet nên khung đó phải đang hiện
       if (format === 'pdf') show('timesheet', true);

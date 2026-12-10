@@ -14,8 +14,12 @@ const DEFAULT_TEMPLATES = {
   "Outsource": ["Xref |  | 3", "Model |  | 5 | after: Xref", "Prelim |  | 3 | after: Model", "Final R1 |  | 3 | after: Prelim", "Final R2 |  | 2 | after: Final R1", "Daylight |  | 3 | after: Model"]
 };
 const DEFAULT_PRICES = [];
-const TEAMS = ["GreenViet", "Outsource", "Personal"];
+const DEFAULT_JOBS = ["GreenViet", "Outsource", "Personal"];
+const TEAMS = [...DEFAULT_JOBS];                       // job types; the list can grow in Settings and is kept in sync in place
+const teamLabel = team => team === "Personal" ? "Private" : team;
+const JOB_COLORS = ["#257de0","#f47230","#12a594","#8b5cd6","#e5484d","#d99a00","#d6409f","#2b8fe0"];
 const TEMPLATE_KEYS = [...TYPES, "Outsource", "Personal"];
+function syncJobTypes(list) { TEAMS.length = 0; TEAMS.push(...list); TEMPLATE_KEYS.length = 0; TEMPLATE_KEYS.push(...TYPES, ...list.filter(name => name !== "GreenViet")); }
 const teamTone = team => ({Outsource:"amber", Personal:"blue"})[team] || "green";
 const PRIORITIES = ["High", "Medium", "Low"];
 const RATINGS = ["NC", "CS", "School", "Healthcare"];   // LEED BD+C rating systems
@@ -44,7 +48,7 @@ function initialState() {
       id: code, code, name, type,
       tasks: lines.map(parseTaskLine).map(({name, group}, i) => ({id: code + "-" + (i + 1), name, group, status: "", due: "", owner: "", multiplier: 1}))
     })),
-    weeks: {}, recent: [], favorites: [], history: [], plans: [], prices: structuredClone(DEFAULT_PRICES), templates: structuredClone(DEFAULT_TEMPLATES)
+    jobTypes: [...DEFAULT_JOBS], weeks: {}, recent: [], favorites: [], history: [], plans: [], prices: structuredClone(DEFAULT_PRICES), templates: structuredClone(DEFAULT_TEMPLATES)
   };
 }
 
@@ -139,10 +143,14 @@ function validateState(data) {
   if (!Array.isArray(data.plans)) fail();
   data.prices ??= structuredClone(DEFAULT_PRICES);
   if (!Array.isArray(data.prices) || !data.prices.every(line => str(line) && line.trim())) fail();
+  data.jobTypes ??= [...DEFAULT_JOBS];
+  if (!Array.isArray(data.jobTypes) || !data.jobTypes.every(name => str(name) && name.trim())) fail();
+  data.jobTypes = [...new Set([...DEFAULT_JOBS, ...data.jobTypes.map(name => name.trim())])];
+  syncJobTypes(data.jobTypes);
   data.templates ??= structuredClone(DEFAULT_TEMPLATES);
   if (!data.templates || typeof data.templates !== "object" || Array.isArray(data.templates)) fail();
   data.templates.Outsource ??= structuredClone(DEFAULT_TEMPLATES.Outsource);
-  for (const type of [...TYPES, "Outsource", "Personal"]) {
+  for (const type of [...TYPES, ...data.jobTypes.filter(name => name !== "GreenViet")]) {
     data.templates[type] ??= [];
     if (!Array.isArray(data.templates[type]) || !data.templates[type].every(name => str(name) && name.trim())) fail();
   }
@@ -224,6 +232,7 @@ function save(edit, allowReplace = false) {
     edit(updated);
     localStorage.setItem(STORAGE_KEY,JSON.stringify(updated));
     state = updated;
+    if (Array.isArray(updated.jobTypes)) syncJobTypes(updated.jobTypes);
     loadError = undefined;
     return true;
   } catch (error) {
@@ -272,7 +281,7 @@ function render() {
   if (settingsButton) { if (page === "settings") settingsButton.setAttribute("aria-current","page"); else settingsButton.removeAttribute("aria-current"); }
   if (page === "timesheet") main.innerHTML = timesheetHtml();
   else if (page === "summary") main.innerHTML = summaryHtml();
-  else if (page === "settings") main.innerHTML = settingsHtml();
+  else if (page === "settings") { main.innerHTML = settingsHtml(); enhanceSettings(); }
   else if (page === "project") main.innerHTML = projectHtml();
   else main.innerHTML = projectsHtml();
 }
@@ -371,17 +380,64 @@ function describeChange(item) {
 function settingsHtml() {
   return '<header class="page-head"><div><h1>Settings</h1><p class="subtitle">Price list, task templates, backup and save history.</p></div></header>'+
     '<section class="panel summary-panel" style="max-width:820px"><div class="section-head"><h2>Price list (VND per hour)</h2></div>'+
-    '<p class="muted">New tasks take their price from this list by name. A task name that starts with an entry also matches (for example Final R1 and Final R2 use Final). One entry per line: <code>Name | price</code>. From the Price sheet dated 18/11/2026.</p>'+
+    '<p class="muted">A new task gets its price from this list by name (\"Final\" also matches Final R1 and Final R2). Type the name and the price per hour.</p>'+
     '<form id="prices-form" class="dialog-body" style="padding:0"><label class="field">Price list<textarea name="prices" rows="'+Math.max(5,state.prices.length+1)+'" spellcheck="false">'+e(state.prices.join("\n"))+'</textarea></label>'+
     '<div class="actions"><button class="btn primary" type="submit">Save price list</button>'+button("Apply to tasks without a price","apply-prices")+'</div></form></section>'+
+    '<section class="panel summary-panel" style="max-width:820px"><div class="section-head"><h2>Job types</h2></div>'+
+    '<p class="muted">Every dropdown (projects, Summary, new project, task lists) follows this list. A job type that is used by a project cannot be removed.</p>'+
+    '<div class="actions" style="margin-bottom:10px">'+TEAMS.map(team => '<span class="badge">'+e(teamLabel(team))+(DEFAULT_JOBS.includes(team) || state.projects.some(project => project.team === team) ? "" : ' <button type="button" class="btn text" data-action="remove-jobtype" data-name="'+e(team)+'" aria-label="Remove '+e(team)+'">×</button>')+'</span>').join("")+'</div>'+
+    '<form id="jobtype-form" class="actions"><input name="jobtype" placeholder="New job type, e.g. Freelance" maxlength="40" required><button class="btn primary" type="submit">Add job type</button></form></section>'+
     '<section class="panel summary-panel" style="max-width:820px"><div class="section-head"><h2>Default task lists</h2></div>'+
-    '<p class="muted">New projects start with the list for their service. Outsource and Personal teams use their own list instead. One task per line: <code>Group &gt; Task | price per hour | working days | after: Other task</code>. Only the task name is required; an empty price uses the Price list above. Group and the other parts build the Gantt chart.</p>'+
-    '<form id="templates-form" class="dialog-body" style="padding:0">'+TEMPLATE_KEYS.map((key,i) => '<label class="field">'+e(key==="Outsource"?"Outsource team":key==="Personal"?"Personal team":typeLabel(key))+'<textarea name="t'+i+'" rows="'+Math.max(2,Math.min(8,(state.templates[key]?.length||0)+1))+'" spellcheck="false">'+e((state.templates[key]||[]).join("\n"))+'</textarea></label>').join("")+
+    '<p class="muted">Every new project starts with the tasks below. Each row is one task: its group, the working days it takes, and which task it follows. Leave the price empty to use the Price list.</p>'+
+    '<form id="templates-form" class="dialog-body" style="padding:0">'+TEMPLATE_KEYS.map((key,i) => '<label class="field">'+e(TYPES.includes(key) ? typeLabel(key) : teamLabel(key)+" (job type)")+'<textarea name="t'+i+'" rows="'+Math.max(2,Math.min(8,(state.templates[key]?.length||0)+1))+'" spellcheck="false">'+e((state.templates[key]||[]).join("\n"))+'</textarea></label>').join("")+
     '<div class="actions"><button class="btn primary" type="submit">Save default task lists</button></div></form></section>'+
     '<section class="panel summary-panel" style="max-width:820px"><div class="section-head"><h2>Backup &amp; restore</h2></div>'+
     '<p class="muted">The JSON backup holds projects, tasks, prices, hours, plans and the save history. Restoring replaces the data currently stored in this browser, so download a backup first if unsure.</p>'+
     '<div class="actions" style="margin-top:12px">'+button("Download backup","export","primary")+button("Restore from file","restore")+'</div></section>'+
     '<div class="settings-history">'+historyHtml()+'</div>';
+}
+// Settings made easy: tabs, and tables instead of text boxes for the price list and the default task lists.
+let settingsTab = 0;
+function tableEditor(area, columns, toCells, fromCells) {
+  area.hidden = true;
+  const box = document.createElement("div");
+  box.className = "tbl-edit";
+  area.after(box);
+  const rows = String(area.value).split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(toCells);
+  const sync = () => { area.value = [...box.querySelectorAll("tbody tr")].map(tr => fromCells([...tr.querySelectorAll("input")].map(input => input.value))).filter(Boolean).join("\n"); };
+  const rowHtml = cells => '<tr>' + columns.map((col, i) => '<td><input class="' + (col.cls || "") + '" value="' + e(cells[i] ?? "") + '" placeholder="' + e(col.ph || "") + '"' + (col.num ? ' inputmode="numeric"' : "") + '></td>').join("") + '<td><button type="button" class="btn icon tbl-del" aria-label="Delete row">×</button></td></tr>';
+  box.innerHTML = '<div class="table-scroll"><table><thead><tr>' + columns.map(col => '<th>' + e(col.h) + '</th>').join("") + '<th></th></tr></thead><tbody>' + rows.map(rowHtml).join("") + '</tbody></table></div><button type="button" class="btn tbl-add">+ Add row</button>';
+  box.addEventListener("input", sync);
+  box.addEventListener("click", event => {
+    if (event.target.closest(".tbl-del")) { event.target.closest("tr").remove(); sync(); }
+    if (event.target.closest(".tbl-add")) { box.querySelector("tbody").insertAdjacentHTML("beforeend", rowHtml([])); box.querySelector("tbody tr:last-child input").focus(); }
+  });
+}
+function enhanceSettings() {
+  const digits = value => String(value).replace(/\D/g, "");
+  const prices = document.querySelector('#prices-form textarea[name=prices]');
+  if (prices) tableEditor(prices, [{h:"Task name", ph:"e.g. Modeling Energy"}, {h:"Price (VND / hour)", num:true, cls:"num"}],
+    line => { const item = parseTaskLine(line); return [item.name, item.price || ""]; },
+    cells => cells[0].trim() && Number(digits(cells[1])) ? cells[0].trim() + " | " + digits(cells[1]) : "");
+  document.querySelectorAll('#templates-form textarea').forEach(area => tableEditor(area,
+    [{h:"Group", ph:"optional"}, {h:"Task", ph:"task name"}, {h:"Price / h", num:true, cls:"num"}, {h:"Days", num:true, cls:"num"}, {h:"After (task names)", ph:"Task A, Task B"}],
+    line => { const item = parseTaskLine(line); return [item.group, item.name, item.price || "", item.days || "", item.after.join(", ")]; },
+    cells => cells[1].trim() ? formatTaskLine({group:cells[0].trim(), name:cells[1].trim(), price:Number(digits(cells[2])) || 0, days:Number(cells[3]) || 0, after:cells[4].split(",").map(part => part.trim()).filter(Boolean)}) : ""));
+  const panels = [...main.querySelectorAll("section.panel")], history = main.querySelector(".settings-history");
+  const titles = panels.map(panel => panel.querySelector("h2")?.textContent || "");
+  const order = ["Job types", "Price list (VND per hour)", "Default task lists", "Backup & restore"];
+  const items = order.map(title => ({title:title.replace(" (VND per hour)", ""), node:panels[titles.indexOf(title)]})).filter(item => item.node);
+  if (history) items.push({title:"Save history", node:history});
+  const show = () => items.forEach((item, i) => { item.node.hidden = i !== settingsTab; });
+  const bar = document.createElement("div");
+  bar.className = "settings-tabs";
+  bar.innerHTML = items.map((item, i) => '<button type="button" class="btn' + (i === settingsTab ? " on" : "") + '" data-i="' + i + '">' + e(item.title) + '</button>').join("");
+  bar.addEventListener("click", event => {
+    const b = event.target.closest("button[data-i]"); if (!b) return;
+    settingsTab = Number(b.dataset.i); bar.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); show();
+  });
+  main.querySelector("header.page-head").after(bar);
+  show();
 }
 function historyHtml() {
   const items = state.history.slice(0,500);
@@ -470,7 +526,7 @@ function projectsHtml() {
     ('<div class="metrics">'+metric("Projects",stats.length)+metric("Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
     metric("Hours logged",hours(sum(stats.map(item=>item.total))))+'</div>')+
     '<div class="overview-grid '+(project?"":"solo")+'"><section class="panel"><div class="filterbar">'+
-    '<select id="team-filter" aria-label="Team">'+[["GreenViet","GreenViet"],["Outsource","Outsource"],["Personal","Private"],["","All"]].map(([team,label]) => '<option value="'+team+'"'+(projectFilter.team===team?" selected":"")+'>'+label+'</option>').join("")+'</select>'+
+    '<select id="team-filter" aria-label="Team">'+[...TEAMS.map(team => [team, teamLabel(team)]),["","All"]].map(([team,label]) => '<option value="'+team+'"'+(projectFilter.team===team?" selected":"")+'>'+label+'</option>').join("")+'</select>'+
     '<input id="project-search" type="search" placeholder="Search project code or name" aria-label="Search projects" value="'+e(projectFilter.text)+'">'+
     '<select id="type-filter" aria-label="Project type"><option value="">All services</option>'+
     TYPES.map(type=>'<option value="'+e(type)+'"'+(projectFilter.type===type?" selected":"")+'>'+e(typeLabel(type))+'</option>').join("")+'</select></div>'+
@@ -481,7 +537,7 @@ function projectsHtml() {
 function projectAside(project) {
   const stats = projectStats(project);
   return '<aside class="panel detail"><div class="section-head">'+badge(project.code)+button("×","close-detail","icon",'aria-label="Close details"')+'</div>'+
-    '<h2>'+e(project.name)+'</h2><dl><dt>Service</dt><dd>'+e(typeLabel(project.type))+'</dd><dt>Team</dt><dd>'+e(project.team||"—")+'</dd><dt>Priority</dt><dd>'+(priorityBadge(project.priority)||"—")+'</dd><dt>Deadline</dt><dd>'+(project.deadline?formatDate(project.deadline):"—")+'</dd><dt>Done</dt><dd>'+
+    '<h2>'+e(project.name)+'</h2><dl><dt>Service</dt><dd>'+e(typeLabel(project.type))+'</dd><dt>Job type</dt><dd>'+e(project.team||"—")+'</dd><dt>Priority</dt><dd>'+(priorityBadge(project.priority)||"—")+'</dd><dt>Deadline</dt><dd>'+(project.deadline?formatDate(project.deadline):"—")+'</dd><dt>Done</dt><dd>'+
     stats.done+' / '+stats.count+'</dd><dt>Overdue</dt><dd>'+stats.late+'</dd><dt>Hours logged</dt><dd>'+hours(stats.total)+'</dd></dl>'+
     button("Open project","open-project","primary",'data-id="'+e(project.id)+'"')+'</aside>';
 }
@@ -696,7 +752,7 @@ function summaryHtml() {
   const shown = taskHours.slice(0,15);
   const attention = [...late.sort((a,b) => a.plan.days - b.plan.days), ...soon.sort((a,b) => a.plan.days - b.plan.days)];
   return '<header class="page-head"><div><h1>Summary</h1><p class="subtitle">Hours and schedule status for '+(summaryTeam ? summaryTeam+' projects' : 'all projects')+'. Only saved hours are counted.</p></div><div class="actions"><select id="summary-team" aria-label="Team">'+
-      [["GreenViet","GreenViet"],["Outsource","Outsource"],["Personal","Private"],["","All"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select>'+exportMenu('',"summary-xlsx","summary-pdf")+'</div></header>'+
+      [...TEAMS.map(team => [team, teamLabel(team)]),["","All"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select>'+exportMenu('',"summary-xlsx","summary-pdf")+'</div></header>'+
     lateAlert(stats, late)+
     '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2></div>'+ganttView(scope)+'</section>'+
     '<div class="metrics '+(summaryTeam==="Outsource"?"five":"four")+'">'+metric("Hours logged",hours(totalHours))+metric("Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
@@ -717,7 +773,7 @@ function summaryHtml() {
     '<div class="chart-grid"><section class="panel summary-panel"><div class="section-head"><h2>Tasks by status</h2></div>'+
       pieChart(["Hoàn thành","Đang thực hiện","Chờ duyệt","Chưa bắt đầu",""].map(key => { const count = allTasks.filter(item => (item.task.status || "") === key).length; return {label:statusLabel(key), icon:STATUS_ICON[key], value:count, text:String(count), color:STATUS_COLOR[key]}; }), "Tasks by status", String(allTasks.length), "tasks")+'</section>'+
     '<section class="panel summary-panel"><div class="section-head"><h2>Hours by team</h2></div>'+
-      pieChart(TEAMS.map((team,i) => { const value = sum(stats.filter(item => (item.project.team || "GreenViet") === team).map(item => item.total)); return {label:team, value, text:hours(value), color:["#257de0","#f47230","#12a594"][i]}; }), "Hours by team", hours(totalHours), "logged")+'</section></div>'+
+      pieChart(TEAMS.map((team,i) => { const value = sum(stats.filter(item => (item.project.team || "GreenViet") === team).map(item => item.total)); return {label:teamLabel(team), value, text:hours(value), color:JOB_COLORS[i % JOB_COLORS.length]}; }), "Hours by job type", hours(totalHours), "logged")+'</section></div>'+
     '<section class="panel summary-panel"><div class="section-head"><h2>Hours by task</h2><select id="summary-project" aria-label="Filter by project"><option value="">All projects</option>'+
     scope.map(project => '<option value="'+e(project.id)+'"'+(summaryProject===project.id?" selected":"")+'>'+e(project.code+" · "+project.name)+'</option>').join("")+'</select></div>'+
     barChart(shown,"Hours by task")+(taskHours.length>shown.length?'<p class="muted rule">Showing the top '+shown.length+' of '+taskHours.length+' tasks.</p>':"")+'</section>';
@@ -788,7 +844,7 @@ function workbookFor(project, tasks) {
   const {logs, rows} = exportRows(project, tasks);
   const B = text => ({v:text, s:1}), first = 7, last = first + rows.length - 1;
   const summary = [
-    [B("Project"), project.code + " · " + project.name], [B("Service"), typeLabel(project.type)], [B("Team"), project.team || ""],
+    [B("Project"), project.code + " · " + project.name], [B("Service"), typeLabel(project.type)], [B("Job type"), project.team || ""],
     [B("Exported"), formatDate(today())], [],
     ["Task","Owner","Due","Status","Hours logged","Multiplier","Final hours","Price / h (VND)","Cost (VND)"].map(B),
     ...rows.map((item, i) => [item.task.name, item.task.owner || "", item.task.due ? formatDate(item.task.due) : "", statusLabel(item.task.status),
@@ -845,6 +901,16 @@ function printHtml(html) {
   window.print();
 }
 // The Summary page as Excel or PDF: what the page shows (hours, schedule status, tasks that need attention). No prices.
+// Print the page that is on screen (light colours, no menus) so the PDF matches what the user sees.
+function printLive() {
+  const root = document.documentElement, theme = root.dataset.theme;
+  root.dataset.theme = "light";
+  document.body.classList.add("print-live");
+  const done = () => { document.body.classList.remove("print-live"); root.dataset.theme = theme; window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  notify("In the print window, choose Save as PDF.");
+  setTimeout(() => window.print(), 150);
+}
 function exportSummary(format) {
   const scope = summaryScope(), label = ({"":"All", Personal:"Private"})[summaryTeam] ?? summaryTeam, stamp = today();
   const stats = scope.map(project => ({project, health:projectHealth(project), ...projectStats(project)}));
@@ -863,16 +929,14 @@ function exportSummary(format) {
       ["Project","Priority","Deadline","Status","Tasks done","Late tasks","Hours"].map(B),
       ...projectRows.map(row => [...row.slice(0,6), {v:row[6]/100, s:2}]), [],
       ["Needs attention: task","Project","Owner","Due","Status"].map(B), ...attentionRows, [],
-      ["Tasks by status","Tasks"].map(B), ...byStatus];
+      ["Tasks by status","Tasks"].map(B), ...byStatus, [],
+      ["Hours by job type","Hours"].map(B), ...TEAMS.map(team => [teamLabel(team), {v:sum(stats.filter(item => (item.project.team || "GreenViet") === team).map(item => item.total))/100, s:2}]), [],
+      ["Gantt: project","Task","Start","Due","Done %"].map(B), ...tasks.filter(item => item.task.start || item.task.due).map(item => [item.project.code + " · " + item.project.name, item.task.name, item.task.start ? formatDate(item.task.start) : "", item.task.due ? formatDate(item.task.due) : "", taskProgress(item.task)])];
     download(buildXlsx([{name:"Summary", widths:[40,30,14,14,12,12,12], rows}]), name + ".xlsx");
     notify("Excel file created.");
     return true;
   }
-  const table = (head, body) => '<table><thead><tr>' + head.map(text => '<th>' + e(text) + '</th>').join("") + '</tr></thead><tbody>' + (body.length ? body.join("") : '<tr><td colspan="' + head.length + '">None.</td></tr>') + '</tbody></table>';
-  printHtml('<h1>Summary · ' + e(label) + '</h1><p class="muted">Exported ' + formatDate(stamp) + ' · Hours logged ' + hours(totalHours) + ' · Tasks done ' + done + ' / ' + count + ' · Late ' + late + ' · Due within ' + SOON_DAYS + ' days ' + soon + '</p>' +
-    table(["Project","Priority","Deadline","Status","Tasks done","Late","Hours"], projectRows.map(row => '<tr>' + row.slice(0,6).map(cell => '<td>' + e(cell) + '</td>').join("") + '<td class="num">' + hours(row[6]) + '</td></tr>')) +
-    '<h2>Needs attention</h2>' + table(["Task","Project","Owner","Due","Status"], attentionRows.map(row => '<tr>' + row.map(cell => '<td>' + e(cell) + '</td>').join("") + '</tr>')) +
-    '<h2>Tasks by status</h2>' + table(["Status","Tasks"], byStatus.map(row => '<tr><td>' + e(row[0]) + '</td><td class="num">' + row[1] + '</td></tr>')));
+  printLive();   // PDF = the page exactly as shown: Gantt chart, numbers, calendar, charts, schedule table
   return true;
 }
 // The Timesheet page: every saved hour, newest first.
@@ -1077,7 +1141,7 @@ async function handleImportFile(file) {
     const known = entry => state.projects.find(project => normalized(project.name) === normalized(entry.name));
     openDialog("Import project list",'<form id="import-form" class="dialog-body" style="padding:0"><p class="muted">Found '+result.projects.length+' project(s) and '+result.tasks+' task(s) in <strong>'+e(file.name)+'</strong>. '+
       'Projects with the same name only get their missing tasks. New projects need a code (XXX is a placeholder).</p>'+
-      '<div class="table-scroll"><table class="import-table"><thead><tr><th>Project</th><th>Service</th><th>Team</th><th>Tasks</th><th>Code</th></tr></thead><tbody>'+
+      '<div class="table-scroll"><table class="import-table"><thead><tr><th>Project</th><th>Service</th><th>Job type</th><th>Tasks</th><th>Code</th></tr></thead><tbody>'+
       result.projects.map((entry,i) => { const old = known(entry); return '<tr><td>'+e(entry.name)+(old?' '+badge("Merge into "+old.code,"blue"):' '+badge("New","green"))+'</td><td>'+e(typeLabel(entry.type))+'</td><td>'+e(entry.team||"—")+'</td><td>'+entry.tasks.length+'</td><td>'+
         (old ? "—" : '<input name="code'+i+'" value="'+e(entry.code||"XXX")+'" maxlength="30" aria-label="Code for '+e(entry.name)+'">')+'</td></tr>'; }).join("")+'</tbody></table></div>'+
       (result.warnings.length ? '<details open><summary>'+result.warnings.length+' warning(s)</summary><ul class="warn-list">'+result.warnings.slice(0,30).map(text => '<li>'+e(text)+'</li>').join("")+(result.warnings.length>30?'<li>…and '+(result.warnings.length-30)+' more</li>':"")+'</ul></details>' : "")+
@@ -1224,7 +1288,7 @@ function createProject(opener, project) {
     field("Project name","name",project?.name ?? "",'required maxlength="140"')+
     '<label class="field">Service<select name="type">'+TYPES.map(type=>'<option value="'+e(type)+'"'+(project?.type===type?" selected":"")+'>'+e(typeLabel(type))+'</option>').join("")+'</select></label>'+
     '<label class="field" id="rating-field"'+(project?.type==="LEED BD+C"?"":" hidden")+'>LEED rating<select name="rating">'+RATINGS.map(rating=>'<option value="'+rating+'"'+(project?.rating===rating?" selected":"")+'>'+rating+'</option>').join("")+'</select></label>'+
-    '<label class="field">Team<select name="team">'+TEAMS.map(team=>'<option value="'+e(team)+'"'+(project?.team===team?" selected":"")+'>'+e(team)+'</option>').join("")+'</select></label>'+
+    '<label class="field">Job type<select name="team">'+TEAMS.map(team=>'<option value="'+e(team)+'"'+(project?.team===team?" selected":"")+'>'+e(teamLabel(team))+'</option>').join("")+'</select></label>'+
     field("Deadline","deadline",project?.deadline ?? "",'type="date"')+
     '<label class="field">Priority<select name="priority"><option value="">Not set</option>'+PRIORITIES.map(level=>'<option value="'+level+'"'+(project?.priority===level?" selected":"")+'>'+level+'</option>').join("")+'</select></label>'+
     '<label class="field">Payment<select name="paid"><option value="">Unpaid</option><option value="paid"'+(project?.paid==="paid"?" selected":"")+'>Paid</option></select></label>'+
@@ -1277,7 +1341,7 @@ function toggleFavorite(id) {
     render();
   }
 }
-const templateKey = (type, team) => ["Outsource","Personal"].includes(team) ? team : type;
+const templateKey = (type, team) => team && team !== "GreenViet" && TEAMS.includes(team) ? team : type;
 const taskLines = key => (state.templates[key] ?? []).join("\n");
 function parseTaskLine(line) {
   const [title, price = "", days = "", after = ""] = String(line).split("|");
@@ -1492,6 +1556,11 @@ document.addEventListener("click", event => {
     case "plan-remove":
       if (save(data => { data.plans = data.plans.filter(plan => plan.id !== id); })) { const date = control.dataset.date; modal.close(); redraw(); planDialog(date); }
       break;
+    case "remove-jobtype": {
+      const name = control.dataset.name;
+      if (save(data => { if (DEFAULT_JOBS.includes(name) || data.projects.some(project => project.team === name)) throw new Error("This job type is in use."); data.jobTypes = data.jobTypes.filter(item => item !== name); delete data.templates[name]; })) { notify("Job type removed."); render(); }
+      break;
+    }
     case "apply-prices": {
       let n = 0;
       if (save(data => { for (const task of data.projects.flatMap(project => project.tasks)) if (!task.price) { const value = priceFor(task.name, data.prices); if (value) { task.price = value; n++; } } })) {
@@ -1656,6 +1725,13 @@ document.addEventListener("submit", event => {
     if (save(data => { data.plans.push({id:newId(), date, taskId, hours:planned, note:String(fields.get("note") || "").trim()}); })) { modal.close(); redraw(); planDialog(date); notify("Plan added."); }
     return;
   }
+  if (form.id==="jobtype-form") {
+    const name = String(fields.get("jobtype") || "").trim();
+    if (!name) return;
+    if (TEAMS.some(team => team.toLowerCase() === name.toLowerCase())) { notify("That job type already exists.", true); return; }
+    if (save(data => { data.jobTypes.push(name); data.templates[name] ??= []; })) { notify("Job type added."); render(); }
+    return;
+  }
   if (form.id==="templates-form") {
     const templates = {};
     TEMPLATE_KEYS.forEach((type,i) => {
@@ -1757,6 +1833,14 @@ window.addEventListener("storage", event => {
 });
 window.addEventListener("beforeunload", event => {
   if (anyDirty()) { event.preventDefault(); event.returnValue = ""; }
+});
+// the status box takes its colour the moment a status is picked
+document.addEventListener("change", event => {
+  const box = event.target.closest?.(".status-select");
+  if (!box) return;
+  box.classList.remove("green","blue","amber","red");
+  const tone = statusTone(box.value);
+  if (tone) box.classList.add(tone);
 });
 applyTheme(initialTheme());
 render();

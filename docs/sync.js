@@ -93,13 +93,17 @@
       gear.id = 'gear'; gear.type = 'button'; gear.title = 'Settings'; gear.setAttribute('aria-label', 'Settings'); gear.textContent = '⚙';
       foot.appendChild(gear);
       panel = document.createElement('div'); panel.id = 'acct'; panel.hidden = true;
-      panel.innerHTML = '<h3>Settings</h3><div class="em" id="acctEmail"></div><div id="acctState"></div><button type="button" id="gTheme"></button><button type="button" id="gOut">Sign out</button>';
+      panel.innerHTML = '<h3>Settings</h3><div class="em" id="acctEmail"></div><div id="acctState"></div><button type="button" id="gTheme"></button><button type="button" id="gTs">Timesheet settings</button><button type="button" id="gEn">Energy settings</button><button type="button" id="gOm">LEED O&amp;M settings</button><button type="button" id="gOut">Sign out</button>';
       document.body.appendChild(panel);
       gear.onclick = ev => { ev.stopPropagation(); panel.hidden = !panel.hidden; };
       document.addEventListener('click', ev => { if (!panel.hidden && ev.target.id !== 'theme' && !panel.contains(ev.target)) panel.hidden = true; });
       $('gOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
       const mode = () => { $('gTheme').textContent = (document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'); };
       mode();
+      const open = (app, button) => { panel.hidden = true; window.gvShow?.(app); let tries = 0; const t = setInterval(() => { const b = document.querySelector('iframe[name=' + app + ']')?.contentDocument?.querySelector(button); if (b || ++tries > 30) { clearInterval(t); b?.click(); } }, 150); };
+      $('gTs').onclick = () => open('timesheet', '#settings-btn');
+      $('gEn').onclick = () => open('energy', '#btnSettings');
+      $('gOm').onclick = () => open('audit', '#bSetS');
       $('gTheme').onclick = () => { document.getElementById('theme').click(); setTimeout(mode, 50); };
     }
     $('acctEmail').textContent = user ? user.email : '';
