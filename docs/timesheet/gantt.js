@@ -13,6 +13,7 @@ let ganttHelp = false;        // the "how to read this chart" panel
 let ganttShown = [];          // projects on the chart that is on screen (for export)
 let ganttShowDone = true;    // finished tasks stay on the chart with their dates; the toggle can hide them
 const ganttClosed = new Set();
+const ganttAuto = new Set();      // projects already folded automatically once
 
 // ---------- working days (Monday to Friday) ----------
 const isWeekend = date => [0, 6].includes(fromIso(date).getDay());
@@ -431,6 +432,8 @@ function ganttView(projects, actions = "") {
     : "No project has a deadline yet. Open a project, choose Edit project and set its deadline.") + '</p>' +
     (projects.length === 1 && page === "project" ? button("Set deadline", "edit-project", "primary") : "") + (actions ? '<div class="actions">' + actions + '</div>' : "") + '</div>';
   ganttShown = shown;
+  // many projects at once: start with each project folded to one bar, so the chart stays quick; "Expand all" opens them
+  if (shown.length > 1 && sum(shown.map(project => project.tasks.length)) > 80) for (const project of shown) if (!ganttAuto.has(project.id)) { ganttAuto.add(project.id); ganttClosed.add(project.id); }
   const rows = ganttRows(shown);
   const finishedCount = shown.flatMap(project => project.tasks).filter(taskDone).length;
   const animate = !main.querySelector(".gx-scroll");

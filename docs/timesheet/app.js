@@ -55,14 +55,27 @@ function initialState() {
 function iso(date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
 }
+const isoTimes = new Map();                                   // parsing the same date strings thousands of times is the cost of drawing big Gantt charts
 function fromIso(date) {
-  const [year, month, day] = date.split("-").map(Number);
-  return new Date(year, month - 1, day, 12);
+  let time = isoTimes.get(date);
+  if (time === undefined) {
+    const [year, month, day] = date.split("-").map(Number);
+    time = new Date(year, month - 1, day, 12).getTime();
+    if (isoTimes.size > 20000) isoTimes.clear();
+    isoTimes.set(date, time);
+  }
+  return new Date(time);
 }
+const addDayCache = new Map();
 function addDays(date, days) {
+  const cacheKey = date + "|" + days, hit = addDayCache.get(cacheKey);
+  if (hit) return hit;
   const result = fromIso(date);
   result.setDate(result.getDate() + days);
-  return iso(result);
+  const text = iso(result);
+  if (addDayCache.size > 20000) addDayCache.clear();
+  addDayCache.set(cacheKey, text);
+  return text;
 }
 function weekOf(date) {
   return addDays(date, -((fromIso(date).getDay() + 6) % 7));
