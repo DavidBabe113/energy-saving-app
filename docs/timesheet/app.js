@@ -835,7 +835,7 @@ function monthMoney(scope) {
   }
   return {rows:[...months.entries()].sort(([a],[b]) => a.localeCompare(b)), owners:[...owners].sort()};
 }
-const drillMetric = (what, label, value) => '<button type="button" class="metric" style="border:0;font:inherit;color:inherit;text-align:left;cursor:pointer" data-action="metric-detail" data-metric="'+what+'"><span>'+e(label)+'</span><strong>'+value+'</strong></button>';
+const drillMetric = (what, label, value) => '<button type="button" class="panel metric" style="font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%" data-action="metric-detail" data-metric="'+what+'"><span>'+e(label)+'</span><strong>'+value+'</strong></button>';
 // bấm vào ô số liệu ở Summary: liệt kê dự án đứng sau con số đó
 function metricDetail(what, opener) {
   const scope = summaryTeam ? state.projects.filter(project => (project.team || "GreenViet") === summaryTeam) : state.projects;
