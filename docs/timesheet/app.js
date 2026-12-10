@@ -132,6 +132,7 @@ const showNotes = true;
 let drafts = {};
 let summaryProject = "";
 let summaryTeam = "GreenViet";
+let summaryGantt = false;            // the all-projects Gantt is heavy, so it is drawn only when asked for
 let pendingImport = null;
 let calMonth = today().slice(0,8) + "01";
 let pickerTarget;
@@ -833,7 +834,7 @@ function summaryHtml() {
   return '<header class="page-head"><div><h1>Summary</h1><p class="subtitle">Hours and schedule status for '+(summaryTeam ? summaryTeam+' projects' : 'all projects')+'. Only saved hours are counted.</p></div><div class="actions"><select id="summary-team" aria-label="Team">'+
       [...TEAMS.map(team => [team, teamLabel(team)]),["","All"]].map(([team,label]) => '<option value="'+team+'"'+(summaryTeam===team?" selected":"")+'>'+label+'</option>').join("")+'</select>'+exportMenu('',"summary-xlsx","summary-pdf")+'</div></header>'+
     lateAlert(stats, late, soon)+
-    '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2></div>'+ganttView(scope)+'</section>'+
+    '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2>'+button(summaryGantt ? "Hide chart" : "Show chart", "summary-gantt", "soft")+'</div>'+(summaryGantt ? ganttView(scope) : "")+'</section>'+
     '<div class="metrics '+(summaryTeam==="Outsource"?"five":"four")+'">'+metric("Hours logged",hours(totalHours))+metric("Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
     metric("Late tasks",late.length)+metric("Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?metric("Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task))))))):"")+'</div>'+
     calendarSection(scope)+
@@ -1618,6 +1619,7 @@ document.addEventListener("click", event => {
     case "gantt-expand": ganttClosed.clear(); redraw(); break;
     case "gantt-done": ganttShowDone = !ganttShowDone; redraw(); break;
     case "gantt-help": ganttHelp = !ganttHelp; redraw(); break;
+    case "summary-gantt": summaryGantt = !summaryGantt; redraw(); break;
     case "gantt-export": exportGantt(control.dataset.format); break;
     case "gantt-full": setGanttFull(!ganttFull); break;
     case "gantt-edit": { const record = findTask(id); if (record) { openProject(record.project.id); taskDetail = id; render(); window.scrollTo(0, 0); } break; }

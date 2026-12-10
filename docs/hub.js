@@ -14,24 +14,21 @@ const Hub = (() => {
   const unpaid = () => rows.filter(r => teamOf(r) === 'Outsource' && r.ts && !r.ts.paid);
   const statusOf = t => !t ? ['-', ''] : !t.count ? ['No tasks', ''] : t.done === t.count ? ['Done', 'ok'] : t.late ? ['Late', 'bad'] : t.done || t.hours ? ['In progress', 'doing'] : ['Not started', ''];
 
-  let auditBridge = null, auditStarted = false;
+  let auditBridge = null;
+  const getAudit = async () => (auditBridge = await tool('audit'));
   async function refresh() {
     const mine = ++run;
     // the list appears at once from Timesheet and Energy; the big LEED O&M app loads in the background and fills its column when ready
     const [ts, en] = await Promise.all([tool('timesheet'), tool('energy')]);
-    const au = auditBridge;
-    if (!au && !auditStarted) {
-      auditStarted = true;
-      setTimeout(() => {
-        Promise.race([tool('audit'), new Promise(resolve => setTimeout(() => resolve(null), 20000))]).then(bridge => { auditBridge = bridge; if (bridge) refresh(); }).catch(() => {});
-      }, 1500);
-    }
+    const au = auditBridge;                                  // LEED O&M is never loaded just to draw the list
     const timesheet = ts.list(), energy = await en.list();
     // the job-type filter follows the list kept in Timesheet Settings
     const picker = $('#hubTeam');
     picker.innerHTML = [...ts.teams().map(t => `<option value="${esc(t)}">${esc(t === 'Personal' ? 'Private' : t)}</option>`), '<option value="All">All</option>'].join('');
     picker.value = team;
-    const om = au ? await au.list().catch(() => noOm) : noOm;
+    let om = noOm;
+    if (au) { om = await au.list().catch(() => noOm); try { localStorage.setItem('pm.omcache', JSON.stringify(om)); } catch {} }
+    else { try { om = JSON.parse(localStorage.getItem('pm.omcache')) || noOm; } catch {} }   // last known O&M / Scorecard list
     if (mine !== run) return;
     const map = new Map();
     const row = (name, fallback) => {
@@ -161,7 +158,7 @@ const Hub = (() => {
       dlg.dataset.row = String(rows.indexOf(r));
       dlg.showModal();
     } else if (what === 'om' || what === 'sc') {
-      const au = await tool('audit');
+      const au = await getAudit();
       show('audit', true);
       if (what === 'om') await au.openReport(r.om?.id || await au.addReport(name));
       else await au.openScorecard(r.sc?.id || await au.addScorecard(name, (r.ts?.type || '').split(' · ')[1]));
@@ -172,8 +169,8 @@ const Hub = (() => {
       if (rows.some(x => x !== r && key(x.name) === key(next))) { message(`"${next}" already exists.`); return; }
       if (r.ts) (await tool('timesheet')).rename(r.ts.id, next);
       for (const p of r.energy) await (await tool('energy')).rename(p.id, next);
-      if (r.om) await (await tool('audit')).rename('report', r.om.id, next);
-      if (r.sc) await (await tool('audit')).rename('scorecard', r.sc.id, next);
+      if (r.om) await (await getAudit()).rename('report', r.om.id, next);
+      if (r.sc) await (await getAudit()).rename('scorecard', r.sc.id, next);
       await refresh();
     } else if (what === 'delete') {
       const parts = [r.ts && 'Timesheet tasks', r.energy.length && `${r.energy.length} energy calculation(s)`, r.om && 'LEED O&M report', r.sc && 'Scorecard'].filter(Boolean).join(' and ');
@@ -183,8 +180,8 @@ const Hub = (() => {
       if (kept) { message(kept + ' Nothing was deleted.'); return; }
       if (key(r.name) === current) { current = ''; window.gvProject?.(null); }
       for (const p of r.energy) await (await tool('energy')).remove(p.id);
-      if (r.om) await (await tool('audit')).remove('report', r.om.id);
-      if (r.sc) await (await tool('audit')).remove('scorecard', r.sc.id);
+      if (r.om) await (await getAudit()).remove('report', r.om.id);
+      if (r.sc) await (await getAudit()).remove('scorecard', r.sc.id);
       await refresh();
     }
   }
