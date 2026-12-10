@@ -257,6 +257,15 @@
       <div class="foot"><button class="pill" value="cancel" formnovalidate>Cancel</button><button class="pill main" value="ok" id="payGo">Mark as paid</button></div>
     </form>
   </dialog>
+  <script>
+    // khung nhỏ: bấm ra ngoài là đóng (phải nhấn và thả đều ở ngoài, tránh đóng nhầm khi kéo chọn chữ)
+    (() => {
+      let outside = false;
+      const out = e => { const d = e.target; if (d.tagName !== 'DIALOG') return false; const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+      document.addEventListener('pointerdown', e => { outside = out(e); });
+      document.addEventListener('click', e => { if (outside && out(e)) e.target.close(); outside = false; });
+    })();
+  </script>
   <script src="sync.js"></script>
   <script src="hub.js"></script>
   <script>
