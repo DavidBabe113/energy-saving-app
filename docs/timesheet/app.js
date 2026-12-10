@@ -883,6 +883,43 @@ function metricDetail(what, opener) {
     list.map(({project, stats}) => '<tr><td>'+button(project.code+" · "+project.name,"select-project","row-link",'data-id="'+e(project.id)+'"')+'</td><td class="total">'+show(project, stats)+'</td></tr>').join("")+
     '</tbody></table></div>' : '<p class="muted">No project.</p>', opener);
 }
+// biểu đồ cột Outsource: theo ngày / tháng / năm, xem tiền hoặc giờ
+let chartBy = "month", chartUnit = "money";
+const byCode = (a, b) => String(a.code).localeCompare(String(b.code), undefined, {numeric:true});
+function outsourceChart(scope) {
+  const buckets = new Map();
+  let paidAll = 0, unpaidAll = 0, hoursAll = 0;
+  for (const project of scope.filter(item => item.team === "Outsource")) {
+    for (const task of project.tasks) {
+      const paid = taskPaid(project, task);
+      for (const entry of workLog(new Set([task.id]))) {
+        const cost = costOf(finalCents(entry.value, task), task);
+        const key = entry.date.slice(0, chartBy === "day" ? 10 : chartBy === "month" ? 7 : 4);
+        const bucket = buckets.get(key) || {paid:0, unpaid:0};
+        bucket[paid ? "paid" : "unpaid"] += chartUnit === "money" ? cost : entry.value;
+        buckets.set(key, bucket);
+        if (paid) paidAll += cost; else unpaidAll += cost;
+        hoursAll += entry.value;
+      }
+    }
+  }
+  if (!buckets.size) return "";
+  const rows = [...buckets.entries()].sort(([a],[b]) => a.localeCompare(b));
+  const max = Math.max(...rows.map(([,b]) => b.paid + b.unpaid)) || 1;
+  const show = value => chartUnit === "money" ? money(value) : hours(value);
+  const short = value => chartUnit === "money" ? (value / 1e6).toLocaleString("en-US", {maximumFractionDigits:1})+"M" : (value / 100).toLocaleString("en-US", {maximumFractionDigits:1})+"h";
+  const label = key => key.length === 10 ? key.slice(8)+"/"+key.slice(5,7) : key.length === 7 ? key.slice(5)+"/"+key.slice(0,4) : key;
+  const pick = (action, current, list) => list.map(([value, text]) => button(text, action, current === value ? "primary" : "soft", 'data-value="'+value+'" aria-pressed="'+(current === value)+'"')).join("");
+  const part = (value, color) => value ? '<span style="display:block;height:'+(value / max * 180)+'px;background:'+color+'"></span>' : "";
+  return '<section class="panel summary-panel"><div class="section-head"><h2>Outsource total · '+money(paidAll+unpaidAll)+'</h2><div class="actions">'+
+      pick("chart-by", chartBy, [["day","Day"],["month","Month"],["year","Year"]])+pick("chart-unit", chartUnit, [["money","Money"],["hours","Hours"]])+'</div></div>'+
+    '<p class="muted"><span style="color:#2e9e5b">■</span> Paid '+money(paidAll)+' &nbsp; <span style="color:#e8a317">■</span> Not paid '+money(unpaidAll)+' &nbsp; · &nbsp; '+hours(hoursAll)+' logged</p>'+
+    '<div style="overflow-x:auto"><div style="display:flex;align-items:flex-end;gap:10px;min-height:230px;padding-top:6px">'+
+    rows.map(([key,b]) => '<div title="'+e(label(key)+" · Paid "+show(b.paid)+" · Not paid "+show(b.unpaid))+'" style="flex:1 0 '+(chartBy === "day" ? 40 : 64)+'px;max-width:120px;text-align:center">'+
+      '<small style="display:block">'+short(b.paid+b.unpaid)+'</small><div style="border-radius:8px 8px 0 0;overflow:hidden">'+part(b.unpaid,"#e8a317")+part(b.paid,"#2e9e5b")+'</div>'+
+      '<small class="muted" style="display:block;white-space:nowrap">'+label(key)+'</small></div>').join("")+
+    '</div></div></section>';
+}
 function monthSection(scope) {
   const {rows} = monthMoney(scope), owners = [];
   if (!rows.length) return "";
@@ -902,7 +939,7 @@ function summaryHtml() {
   const allTasks = scope.flatMap(project => project.tasks.map(task => ({project, task, plan:taskSchedule(task)})));
   const late = allTasks.filter(item => item.plan.key === "late"), soon = allTasks.filter(item => item.plan.key === "soon");
   const totalHours = sum(stats.map(item => item.total));
-  const byProject = stats.filter(item => item.total).sort((a,b) => b.total - a.total).map(item => ({label:item.project.code+" · "+item.project.name, value:item.total}));
+  const byProject = stats.filter(item => item.total).sort((a,b) => byCode(a.project, b.project)).map(item => ({label:item.project.code+" · "+item.project.name, value:item.total}));
   const picked = summaryProject ? scope.filter(project => project.id === summaryProject) : scope;
   const taskHours = picked.flatMap(project => project.tasks.map(task => ({label:project.code+" · "+task.name,
     value:sum(workLog(new Set([task.id])).map(entry => entry.value))}))).filter(item => item.value).sort((a,b) => b.value - a.value);
@@ -914,12 +951,13 @@ function summaryHtml() {
     '<section class="panel summary-panel"><div class="section-head"><h2>Gantt chart</h2>'+button(summaryGantt ? "Hide chart" : "Show chart", "summary-gantt", "soft")+'</div>'+(summaryGantt ? ganttView(scope) : "")+'</section>'+
     '<div class="metrics '+(summaryTeam==="Outsource"?"five":"four")+'">'+drillMetric("hours","Hours logged",hours(totalHours))+drillMetric("tasks","Tasks done",sum(stats.map(item=>item.done))+" / "+sum(stats.map(item=>item.count)))+
     drillMetric("late","Late tasks",late.length)+drillMetric("soon","Due within "+SOON_DAYS+" days",soon.length)+(summaryTeam==="Outsource"?drillMetric("cost","Outsource cost",money(sum(stats.map(item => sum(item.project.tasks.map(task => costOf(finalCents(loggedCents(item.logs,task),task),task))))))):"")+'</div>'+
+    outsourceChart(scope)+
     monthSection(scope)+
     calendarSection(scope)+
     '<section class="panel summary-panel"><div class="section-head"><h2>Schedule &amp; progress</h2></div>'+
     '<p class="muted rule">Late: a task past its due date and not Done. At risk: a task due within '+SOON_DAYS+' days and not Done. On track: due dates set and none late or close. Completed: every task is Done.</p>'+
     '<div class="table-scroll"><table><thead><tr><th>Project</th><th>Priority</th><th>Deadline</th><th>Status</th><th>Progress</th><th>Late</th><th>Hours</th></tr></thead><tbody>'+
-    (stats.length ? stats.sort((a,b) => a.health.rank - b.health.rank || PRIORITY_RANK[a.project.priority] - PRIORITY_RANK[b.project.priority]).map(item => '<tr><td>'+button(item.project.code+" · "+item.project.name,"select-project","row-link",'data-id="'+e(item.project.id)+'"')+'</td><td>'+(priorityBadge(item.project.priority)||"—")+'</td><td>'+(item.project.deadline?formatDate(item.project.deadline):"—")+'</td><td>'+
+    (stats.length ? stats.sort((a,b) => byCode(a.project, b.project)).map(item => '<tr><td>'+button(item.project.code+" · "+item.project.name,"select-project","row-link",'data-id="'+e(item.project.id)+'"')+'</td><td>'+(priorityBadge(item.project.priority)||"—")+'</td><td>'+(item.project.deadline?formatDate(item.project.deadline):"—")+'</td><td>'+
       healthBadge(item.health)+'</td><td>'+item.done+' / '+item.count+'<div class="progress"><span style="width:'+(item.count?item.done/item.count*100:0)+'%"></span></div></td><td>'+
       (item.late ? badge("▲ "+item.late,"red") : "—")+'</td><td class="total">'+hours(item.total)+'</td></tr>').join("") :
       '<tr><td colspan="7" class="empty">No projects yet.</td></tr>')+'</tbody></table></div>'+
@@ -1678,6 +1716,8 @@ document.addEventListener("click", event => {
     case "copy-week": copyWeek(); break;
     case "save-week": saveWeek(); break;
     case "undo": undoChange(id); break;
+    case "chart-by": chartBy = control.dataset.value; render(); break;
+    case "chart-unit": chartUnit = control.dataset.value; render(); break;
     case "metric-detail": metricDetail(control.dataset.metric, control); break;
     case "select-project":
       if (modal.open) modal.close();
@@ -2040,3 +2080,51 @@ document.addEventListener("change", event => {
 applyTheme(initialTheme());
 render();
 if (loadError) notify("Stored data could not be read. Open Backup & restore to restore from a JSON file.",true);
+
+// ---------- bấm tiêu đề cột để sắp xếp A→Z / Z→A (mọi bảng, giữ lại khi vẽ lại) ----------
+(() => {
+  const chosen = new Map();   // tiêu đề của bảng → {col, dir}
+  const heads = table => [...(table.tHead?.rows[0]?.cells || [])];
+  const idOf = table => heads(table).map(th => th.textContent.replace(/[▲▼]/g, '').trim()).join('|');
+  const valueOf = cell => {
+    if (!cell) return '';
+    const control = cell.querySelector('select,input');
+    let text = control ? (control.tagName === 'SELECT' ? control.selectedOptions[0]?.text || '' : control.value) : cell.textContent;
+    text = text.trim();
+    const date = text.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    if (date) return date[3] + date[2] + date[1];
+    return text.replace(/(\d),(?=\d{3})/g, '$1');
+  };
+  const compare = (a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' });
+  function apply(table) {
+    const state = chosen.get(idOf(table));
+    if (!state || !table.tBodies[0]) return;
+    heads(table).forEach((th, i) => {
+      const mark = i === state.col ? (state.dir > 0 ? ' ▲' : ' ▼') : '';
+      let span = th.querySelector('.sort-mark');
+      if (!span) { span = document.createElement('span'); span.className = 'sort-mark'; th.append(span); }
+      if (span.textContent !== mark) span.textContent = mark;
+    });
+    // dòng tiêu đề đợt / dòng tổng đứng yên, chỉ xếp các dòng giữa chúng
+    const body = table.tBodies[0], rows = [...body.rows], order = [];
+    let run = [];
+    const flush = () => { order.push(...run.sort((a, b) => state.dir * compare(valueOf(a.cells[state.col]), valueOf(b.cells[state.col])))); run = []; };
+    rows.forEach(row => { if (row.querySelector('th') || row.classList.contains('total-row') || row.querySelector('strong') && row.cells[0].textContent.trim() === 'Total') { flush(); order.push(row); } else run.push(row); });
+    flush();
+    if (order.some((row, i) => row !== rows[i])) body.append(...order);
+  }
+  document.addEventListener('click', event => {
+    const th = event.target.closest('thead th');
+    const table = th?.closest('table');
+    if (!table || !th.textContent.trim()) return;
+    const id = idOf(table), old = chosen.get(id);
+    chosen.set(id, { col: th.cellIndex, dir: old?.col === th.cellIndex ? -old.dir : 1 });
+    apply(table);
+  });
+  const watch = () => observer.observe(document.body, { childList: true, subtree: true });
+  const observer = new MutationObserver(() => { observer.disconnect(); document.querySelectorAll('table').forEach(apply); watch(); });
+  const style = document.createElement('style');
+  style.textContent = 'thead th { cursor:pointer; user-select:none; }';
+  document.head.append(style);
+  watch();
+})();

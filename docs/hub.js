@@ -54,7 +54,8 @@ const Hub = (() => {
     energy.sort((a, b) => b.modified - a.modified).forEach(p => row(p.name, 'en:' + p.id).energy.push(p));
     om.reports.forEach(p => { row(p.name, 'om:' + p.id).om = p; });
     om.scorecards.forEach(p => { row(p.name, 'sc:' + p.id).sc = p; });
-    rows = [...map.values()].sort((a, b) => (a.name || '~').localeCompare(b.name || '~'));
+    const codeOf = r => r.ts?.code || '~';
+    rows = [...map.values()].sort((a, b) => codeOf(a).localeCompare(codeOf(b), undefined, { numeric: true }) || (a.name || '~').localeCompare(b.name || '~'));
     draw();
   }
 
@@ -325,4 +326,52 @@ const Hub = (() => {
   const openTool = what => { const r = rows.find(x => key(x.name) === current); if (r) act(r, what, showFn).catch(err => message(err.message)); };
 
   return { init, openTool, exportCurrent: format => exporter(format), setTeam: next => { team = next; draw(); }, refresh: () => refresh().catch(err => message(err.message)) };
+})();
+
+// ---------- bấm tiêu đề cột để sắp xếp A→Z / Z→A (mọi bảng, giữ lại khi vẽ lại) ----------
+(() => {
+  const chosen = new Map();   // tiêu đề của bảng → {col, dir}
+  const heads = table => [...(table.tHead?.rows[0]?.cells || [])];
+  const idOf = table => heads(table).map(th => th.textContent.replace(/[▲▼]/g, '').trim()).join('|');
+  const valueOf = cell => {
+    if (!cell) return '';
+    const control = cell.querySelector('select,input');
+    let text = control ? (control.tagName === 'SELECT' ? control.selectedOptions[0]?.text || '' : control.value) : cell.textContent;
+    text = text.trim();
+    const date = text.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    if (date) return date[3] + date[2] + date[1];
+    return text.replace(/(\d),(?=\d{3})/g, '$1');
+  };
+  const compare = (a, b) => a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' });
+  function apply(table) {
+    const state = chosen.get(idOf(table));
+    if (!state || !table.tBodies[0]) return;
+    heads(table).forEach((th, i) => {
+      const mark = i === state.col ? (state.dir > 0 ? ' ▲' : ' ▼') : '';
+      let span = th.querySelector('.sort-mark');
+      if (!span) { span = document.createElement('span'); span.className = 'sort-mark'; th.append(span); }
+      if (span.textContent !== mark) span.textContent = mark;
+    });
+    // dòng tiêu đề đợt / dòng tổng đứng yên, chỉ xếp các dòng giữa chúng
+    const body = table.tBodies[0], rows = [...body.rows], order = [];
+    let run = [];
+    const flush = () => { order.push(...run.sort((a, b) => state.dir * compare(valueOf(a.cells[state.col]), valueOf(b.cells[state.col])))); run = []; };
+    rows.forEach(row => { if (row.querySelector('th') || row.classList.contains('total-row') || row.querySelector('strong') && row.cells[0].textContent.trim() === 'Total') { flush(); order.push(row); } else run.push(row); });
+    flush();
+    if (order.some((row, i) => row !== rows[i])) body.append(...order);
+  }
+  document.addEventListener('click', event => {
+    const th = event.target.closest('thead th');
+    const table = th?.closest('table');
+    if (!table || !th.textContent.trim()) return;
+    const id = idOf(table), old = chosen.get(id);
+    chosen.set(id, { col: th.cellIndex, dir: old?.col === th.cellIndex ? -old.dir : 1 });
+    apply(table);
+  });
+  const watch = () => observer.observe(document.body, { childList: true, subtree: true });
+  const observer = new MutationObserver(() => { observer.disconnect(); document.querySelectorAll('table').forEach(apply); watch(); });
+  const style = document.createElement('style');
+  style.textContent = 'thead th { cursor:pointer; user-select:none; }';
+  document.head.append(style);
+  watch();
 })();
