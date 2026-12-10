@@ -176,6 +176,8 @@ function validateState(data) {
       if (!Number.isInteger(task.price) || task.price < 0 || task.price > 1e9) fail();
       task.budget ??= DEFAULT_BUDGET;
       if (!validBudget(task.budget)) fail();
+      task.docs ??= [];
+      if (!Array.isArray(task.docs) || !task.docs.every(doc => doc && str(doc.id) && str(doc.title) && str(doc.path))) fail();
       task.start ??= "";
       if (!(task.start === "" || validDate(task.start))) fail();
       task.group ??= ""; task.progress ??= 0; task.after ??= [];
@@ -549,6 +551,8 @@ function projectAside(project) {
 function projectHtml() {
   const project = state.projects.find(item => item.id === projectId);
   if (!project) { page="projects"; return projectsHtml(); }
+  const openTask = project.tasks.find(item => item.id === taskDetail);
+  if (openTask) return taskPageHtml(project, openTask);
   const stats = projectStats(project);
   const cost = sum(project.tasks.map(task => costOf(finalCents(loggedCents(stats.logs,task),task),task)));
   return '<header class="page-head project-head"><div class="head-row"><div class="actions">'+button("Projects","project-list","text")+badge(project.code)+badge(typeLabel(project.type)+(project.rating?" · "+project.rating:""),"blue")+(project.team?badge(project.team,teamTone(project.team)):"")+(project.team==="Outsource"?badge(project.paid?"Paid"+(project.paidDate?" "+formatDate(project.paidDate):""):"Unpaid",project.paid?"green":"amber"):"")+priorityBadge(project.priority)+deadlineBadge(project)+'</div><div class="actions">'+
@@ -557,9 +561,9 @@ function projectHtml() {
     '<section class="panel"><div class="tabbar" aria-label="Project content">'+
     button("Tasks","project-tab",projectTab==="tasks"?"soft":"",'data-tab="tasks" aria-pressed="'+(projectTab==="tasks")+'"')+
     button("Gantt chart","project-tab",projectTab==="gantt"?"soft":"",'data-tab="gantt" aria-pressed="'+(projectTab==="gantt")+'"')+
-    button("Hours log","project-tab",projectTab==="log"?"soft":"",'data-tab="log" aria-pressed="'+(projectTab==="log")+'"')+'</div>'+
+    button("Hours log","project-tab",projectTab==="log"?"soft":"",'data-tab="log" aria-pressed="'+(projectTab==="log")+'"')+button("Documents","project-tab",projectTab==="docs"?"soft":"",'data-tab="docs" aria-pressed="'+(projectTab==="docs")+'"')+'</div>'+
     (projectTab==="gantt" ? '<div class="gx-wrap">'+ganttView([project], button("Plan from template","gantt-plan","primary")+button("Save as template","gantt-save-template"))+'</div>' :
-    '<div class="table-scroll">'+(projectTab==="tasks"?taskTable(project,stats.logs):logTable(stats.logs))+'</div>')+'</section>'+
+    (projectTab==="docs" ? docsTab(project) : '<div class="table-scroll">'+(projectTab==="tasks"?taskTable(project,stats.logs):logTable(stats.logs))+'</div>'))+'</section>'+
     '</div>';
 }
 const taskMultiplier = task => task.multiplier ?? 1;
@@ -614,6 +618,34 @@ function taskBody(task, logs) {
     button("Export Excel","export-xlsx","",'data-scope="task" data-id="'+e(task.id)+'"')+
     button("Export PDF","export-pdf","",'data-scope="task" data-id="'+e(task.id)+'"')+'</div>';
 }
+// ---------- task page: one full page per task ----------
+const docLink = path => /^https?:\/\//i.test(path) ? '<a href="'+e(path)+'" target="_blank" rel="noopener">Open link</a>' : "";
+function docRow(task, doc, withTask = false) {
+  return '<li class="doc-item" data-text="'+e((task.name+" "+doc.title+" "+doc.path+" "+(doc.note||"")).toLowerCase())+'"><div><strong>'+e(doc.title)+'</strong>'+(withTask ? ' <span class="muted">· '+e(task.name)+'</span>' : "")+
+    '<code class="doc-path">'+e(doc.path)+'</code>'+(doc.note ? '<span class="muted">'+e(doc.note)+'</span>' : "")+'<span class="muted">Added '+formatDate(doc.added)+'</span></div><div class="actions">'+
+    button("Copy path","doc-copy","",'data-path="'+e(doc.path)+'"')+docLink(doc.path)+button("Delete","doc-del","text",'data-task="'+e(task.id)+'" data-doc="'+e(doc.id)+'"')+'</div></li>';
+}
+function taskPageHtml(project, task) {
+  const stats = projectStats(project), logged = loggedCents(stats.logs, task), final = finalCents(logged, task);
+  const logs = stats.logs.filter(entry => entry.task.id === task.id), docs = task.docs ?? [];
+  const num = (label, attr, value, extra = "") => '<label class="field">'+e(label)+'<input class="cell-input" type="number" min="0" step="any" inputmode="decimal" value="'+value+'" '+attr+'="'+e(task.id)+'" '+extra+'></label>';
+  return '<header class="page-head project-head"><div class="head-row"><div class="actions">'+button("← "+project.name,"close-task","text")+badge(project.code)+badge(task.group || "No group")+'</div><div class="actions">'+
+    button("Log hours","log-task","primary",'data-id="'+e(task.id)+'"')+button(state.favorites.includes(task.id)?"Unpin":"Pin task","favorite","",'data-id="'+e(task.id)+'"')+button("Edit task","edit-task","",'data-id="'+e(task.id)+'"')+exportMenu('data-scope="task" data-id="'+e(task.id)+'"')+'</div></div></header>'+
+    '<h2 class="tp-title">'+e(task.name)+'</h2>'+
+    '<div class="metrics">'+metric("Status",statusLabel(task.status))+metric("Hours logged",hours(logged))+metric("Final hours",hours(final))+metric("Due",task.due ? formatDate(task.due) : "—")+metric("Cost",taskPrice(task) ? money(costOf(final,task)) : "—")+'</div>'+
+    '<div class="tp-grid"><section class="panel"><div class="section-head"><h2>This project\'s numbers for the task</h2></div><p class="muted">Price and hours here belong to this task of this project only. Changes save when you leave the box.</p><div class="tp-fields">'+
+    '<label class="field">Status'+statusSelect(task)+'</label>'+
+    num("Hour budget (0 = none)","data-budget-task",taskBudget(task))+num("Multiplier (final hours = logged × multiplier)","data-mult-task",taskMultiplier(task))+num("Price per hour (VND)","data-price-task",task.price ?? 0,'step="1000"')+
+    '</div><dl class="tp-dl"><dt>Owner</dt><dd>'+e(task.owner||"—")+'</dd><dt>Start</dt><dd>'+(task.start?formatDate(task.start):"—")+'</dd><dt>Due</dt><dd>'+(task.due?formatDate(task.due):"—")+'</dd><dt>Progress</dt><dd>'+taskProgress(task)+'%</dd><dt>Used / budget</dt><dd>'+(budgetBadge(task,logged)||"No budget")+'</dd></dl></section>'+
+    '<section class="panel"><div class="section-head"><h2>Documents &amp; links</h2></div><p class="muted">When a document is done, paste where it is saved (a folder path on your drive or a link) so you can find it fast later.</p>'+
+    '<ul class="doc-list">'+(docs.length ? docs.map(doc => docRow(task, doc)).join("") : '<li class="empty">No document saved for this task yet.</li>')+'</ul>'+
+    '<form id="doc-form" class="doc-form" data-task="'+e(task.id)+'"><input name="title" placeholder="Name, e.g. Energy report rev01" maxlength="140" required><input name="path" placeholder="Path or link, e.g. G:\\Projects\\Tower\\report.docx" maxlength="600" required><input name="note" placeholder="Note (optional)" maxlength="200"><button class="btn primary" type="submit">Save document</button></form></section></div>'+
+    '<section class="panel"><div class="section-head"><h2>Hours logged</h2></div><div class="table-scroll">'+logTable(logs)+'</div></section>';
+}
+function docsTab(project) {
+  const rows = project.tasks.flatMap(task => (task.docs ?? []).map(doc => docRow(task, doc, true)));
+  return '<div class="docs-tab"><input id="doc-search" type="search" placeholder="Search documents by name, path or task" aria-label="Search documents"><ul class="doc-list">'+(rows.length ? rows.join("") : '<li class="empty">No document saved in this project yet. Open a task and save the path of a finished document.</li>')+'</ul></div>';
+}
 // Click anywhere on a task row to see its details in a window (the controls inside the row keep working).
 function taskDialog(id, opener) {
   const project = state.projects.find(item => item.id === projectId), task = project?.tasks.find(item => item.id === id);
@@ -626,7 +658,7 @@ const openTaskRow = event => {
   if (!row || event.target.closest("select,input,button,a,label")) return;
   if (event.type === "keydown" && !["Enter"," "].includes(event.key)) return;
   event.preventDefault();
-  taskDialog(row.dataset.openTask, row);
+  taskDetail = row.dataset.openTask; render(); window.scrollTo(0, 0);
 };
 document.addEventListener("click", openTaskRow);
 document.addEventListener("keydown", openTaskRow);
@@ -1526,6 +1558,8 @@ document.addEventListener("click", event => {
     case "project-tab": projectTab=control.dataset.tab; render(); break;
     case "task-detail": taskDetail=id; render(); break;
     case "close-task": taskDetail=""; render(); break;
+    case "doc-copy": navigator.clipboard?.writeText(control.dataset.path).then(() => notify("Path copied."), () => notify("Could not copy. Select the path and copy it.", true)); break;
+    case "doc-del": if (save(data => { const task = data.projects.flatMap(project => project.tasks).find(item => item.id === control.dataset.task); task.docs = task.docs.filter(doc => doc.id !== control.dataset.doc); })) { notify("Document removed."); render(); } break;
     case "favorite": toggleFavorite(id); break;
     case "export-xlsx": case "export-pdf": {
       const project = state.projects.find(item => item.id === projectId);
@@ -1544,7 +1578,7 @@ document.addEventListener("click", event => {
     case "gantt-help": ganttHelp = !ganttHelp; redraw(); break;
     case "gantt-export": exportGantt(control.dataset.format); break;
     case "gantt-full": setGanttFull(!ganttFull); break;
-    case "gantt-edit": { const record = findTask(id); if (record) { projectId = record.project.id; editTaskForm(record.task, control); } break; }
+    case "gantt-edit": { const record = findTask(id); if (record) { openProject(record.project.id); taskDetail = id; render(); window.scrollTo(0, 0); } break; }
     case "gantt-plan": planDialogFromTemplate(state.projects.find(item => item.id === projectId), control); break;
     case "gantt-save-template": saveTemplateDialog(state.projects.find(item => item.id === projectId), control); break;
     case "gantt-save-template-confirm":
@@ -1732,6 +1766,12 @@ document.addEventListener("submit", event => {
     if (save(data => { data.plans.push({id:newId(), date, taskId, hours:planned, note:String(fields.get("note") || "").trim()}); })) { modal.close(); redraw(); planDialog(date); notify("Plan added."); }
     return;
   }
+  if (form.id==="doc-form") {
+    const title = String(fields.get("title") || "").trim(), path = String(fields.get("path") || "").trim(), note = String(fields.get("note") || "").trim();
+    if (!title || !path) return;
+    if (save(data => { const task = data.projects.flatMap(project => project.tasks).find(item => item.id === form.dataset.task); if (!task) throw new Error("Task not found."); task.docs ??= []; task.docs.unshift({id:newId(), title, path, note, added:today()}); })) { notify("Document saved."); render(); }
+    return;
+  }
   if (form.id==="jobtype-form") {
     const name = String(fields.get("jobtype") || "").trim();
     if (!name) return;
@@ -1840,6 +1880,11 @@ window.addEventListener("storage", event => {
 });
 window.addEventListener("beforeunload", event => {
   if (anyDirty()) { event.preventDefault(); event.returnValue = ""; }
+});
+document.addEventListener("input", event => {
+  if (event.target.id !== "doc-search") return;
+  const q = event.target.value.trim().toLowerCase();
+  document.querySelectorAll(".docs-tab .doc-item").forEach(item => { item.hidden = q && !item.dataset.text.includes(q); });
 });
 // the status box takes its colour the moment a status is picked
 document.addEventListener("change", event => {

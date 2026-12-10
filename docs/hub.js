@@ -62,14 +62,14 @@ const Hub = (() => {
     const body = shown.map(r => {
       const t = r.ts, e = r.energy[0];
       const i = rows.indexOf(r);
-      return `<tr data-i="${i}"${{ ok: ' class="done"', doing: ' class="doing"', bad: ' class="late"' }[statusOf(t)[1]] || ''}><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.code || '-')}</td><td>${esc(t?.type || e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
+      return `<tr data-i="${i}"${{ ok: ' class="done"', doing: ' class="doing"', bad: ' class="late"' }[statusOf(t)[1]] || ''}><td><b>${esc(t?.code || '-')}</b></td><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.type ? t.type + (t.type === 'LEED BD+C' ? ' · ?' : '') : e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
         + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<span class="st ${t.paid ? 'ok' : 'doing'}">${t.paid ? 'Paid' + (t.paidDate ? ' ' + dmy(t.paidDate) : '') : 'Unpaid'}</span>` : '-'}</td>` : '')
         + `<td>${e ? esc(e.revision) + (e.base ? ` · ${num(e.saving * 100)}%` : '') + (e.points && e.points !== '-' ? ` · ${esc(e.points)} pts` : '') + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
-        + `<td>${[r.om ? 'Report' : '', r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : ''].filter(Boolean).join(' · ') || '-'}</td>`
+        + `<td>${/BD\+C/.test(t?.type || '') ? (r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : '0 pts') : [r.om ? 'Report' : '', r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : ''].filter(Boolean).join(' · ') || '-'}</td>`
         + `<td class="acts"><button data-act="menu" class="icon" title="Open tools" aria-label="Open tools of ${esc(r.name)}">⋯</button></td></tr>`;
     }).join('');
     $('#hubTable').innerHTML = shown.length
-      ? '<table><thead><tr><th>Project</th><th>Code</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy</th><th>O&amp;M · Scorecard</th><th></th></tr></thead><tbody>' + body + '</tbody></table>'
+      ? '<table><thead><tr><th>Code</th><th>Project</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy</th><th>O&amp;M · Scorecard</th><th></th></tr></thead><tbody>' + body + '</tbody></table>'
       : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click + to add one.'}</p>`;
   }
 
