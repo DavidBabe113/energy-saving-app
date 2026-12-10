@@ -27,7 +27,10 @@
         const part = parts.get(k) || { group, owner, cost: 0 };
         part.cost += cost; unpaid += cost; parts.set(k, part);
       }
-      return { id: p.id, name: p.name, code: p.code, type: typeLabel(p.type) + (p.rating ? ' · ' + p.rating : ''), team: p.team || 'GreenViet', deadline: p.deadline || '', done: s.done, count: s.count, late: s.late, hours: s.total / 100, finalHours: money.final / 100, cost: money.cost, unpaid, parts: [...parts.values()], payLabel: paidLabel(p), paid: paidLabel(p) === 'Paid', paidDate: p.paidDate || '' };
+      return { id: p.id, name: p.name, code: p.code, type: typeLabel(p.type) + (p.rating ? ' · ' + p.rating : ''), team: p.team || 'GreenViet', deadline: p.deadline || '', done: s.done, count: s.count, late: s.late, hours: s.total / 100, finalHours: money.final / 100, cost: money.cost, unpaid, parts: [...parts.values()], payLabel: paidLabel(p), versions: [...new Set(p.tasks.map(t => t.group || ''))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(group => {
+        const list = p.tasks.filter(t => (t.group || '') === group);
+        return { group, cost: list.reduce((n, t) => n + costOf(finalCents(loggedCents(s.logs, t), t), t), 0), paid: list.every(t => taskPaid(p, t)) };
+      }), paid: paidLabel(p) === 'Paid', paidDate: p.paidDate || '' };
     }),
     add({ name, code, type, team, rating }) {
       const id = newId();

@@ -78,7 +78,7 @@ const Hub = (() => {
       const t = r.ts, e = r.energy[0];
       const i = rows.indexOf(r);
       return `<tr data-i="${i}"${{ ok: ' class="done"', doing: ' class="doing"', bad: ' class="late"' }[statusOf(t)[1]] || ''}><td><b>${esc(t?.code || '-')}</b></td><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.type ? t.type + (t.type === 'LEED BD+C' ? ' · ?' : '') : e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
-        + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<span class="st ${t.paid ? 'ok' : 'doing'}">${t.payLabel}${t.paid && t.paidDate ? ' ' + dmy(t.paidDate) : ''}</span>` : '-'}</td>` : '')
+        + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<button type="button" class="st ${t.paid ? 'ok' : 'doing'}" data-pay-detail="${i}" title="Which part is paid">${t.payLabel}${t.paid && t.paidDate ? ' ' + dmy(t.paidDate) : ''}</button>` : '-'}</td>` : '')
         + `<td>${e ? esc(e.revision) + (e.base ? ` · ${num(e.saving * 100)}%` : '') + (e.points && e.points !== '-' ? ` · ${esc(e.points)} pts` : '') + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
         + `<td>${/BD\+C/.test(t?.type || '') ? (r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : '0 pts') : [r.om ? 'Report' : '', r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : ''].filter(Boolean).join(' · ') || '-'}</td>`
         + `<td class="acts"><button data-act="menu" class="icon" title="Open tools" aria-label="Open tools of ${esc(r.name)}">⋯</button></td></tr>`;
@@ -276,7 +276,27 @@ const Hub = (() => {
       dlg.close();
       if (r) act(r, button.dataset.act, show).catch(fail);
     });
+    // bấm ô Payment: đợt nào đã thu, đợt nào chưa; đổi được ngay tại đây
+    const payDetail = i => {
+      const r = rows[i], list = r.ts.versions || [];
+      $('#cardTitle').textContent = `${r.name} · ${r.ts.payLabel}`;
+      $('#cardList').innerHTML = list.map(v => `<div class="payline"><span>${esc(v.group || r.name)}</span><b>${num(v.cost, 0)} ₫</b><span class="st ${v.paid ? 'ok' : 'doing'}">${v.paid ? 'Paid' : 'Unpaid'}</span>`
+        + `<button type="button" class="pill" data-toggle="${i}" data-group="${esc(v.group)}" data-to="${v.paid ? '' : '1'}">${v.paid ? 'Set unpaid' : 'Mark paid'}</button></div>`).join('') || '<p class="empty">No tasks.</p>';
+      if (!$('#cardDialog').open) $('#cardDialog').showModal();
+    };
+    $('#cardList').addEventListener('click', async event => {
+      const b = event.target.closest('button[data-toggle]');
+      if (!b) return;
+      const name = rows[Number(b.dataset.toggle)].name, id = rows[Number(b.dataset.toggle)].ts.id;
+      const ts = await tool('timesheet');
+      ts.setPaid(id, !!b.dataset.to, b.dataset.group);
+      await refresh();
+      const i = rows.findIndex(r => r.ts?.id === id);
+      if (i >= 0) payDetail(i); else message(name + ' updated.');
+    });
     $('#hubTable').addEventListener('click', event => {
+      const pay = event.target.closest('[data-pay-detail]');
+      if (pay) { payDetail(Number(pay.dataset.payDetail)); return; }
       if (event.target.closest('select[data-pay]')) return;
       const button = event.target.closest('button[data-act]');
       const line = event.target.closest('tr[data-i]');
