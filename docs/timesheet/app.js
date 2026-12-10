@@ -128,7 +128,15 @@ let noticeTimer;
 function tasks(source = state) {
   return source.projects.flatMap(project => project.tasks.map(task => ({project, task})));
 }
-function findTask(taskId) { return tasks().find(item => item.task.id === taskId); }
+// A successful save or storage event replaces state, so derived indexes never outlive it.
+let timesheetIndex;
+function getTimesheetIndex() {
+  if (timesheetIndex?.state !== state) {
+    timesheetIndex = {state, tasks:new Map(tasks().map(record => [record.task.id, record])), logs:null};
+  }
+  return timesheetIndex;
+}
+function findTask(taskId) { return getTimesheetIndex().tasks.get(taskId); }
 function taskLabel(record) { return record.project.code + " · " + record.task.name; }
 
 function validateState(data) {
@@ -498,10 +506,29 @@ function updateTotals() {
   for (const item of weekByJob(record)) { const cell = document.getElementById("jt-"+item.key); if (cell) cell.textContent = hours(item.total); }
 }
 function workLog(ids) {
-  return Object.entries(state.weeks).flatMap(([date,record]) => ["regular","ot"].flatMap(kind =>
-    record[kind].filter(row => ids.has(row.taskId)).flatMap(row =>
-      row.hours.flatMap((value,i) => value ? [{date:addDays(date,i), value, note:row.notes[i], task:findTask(row.taskId).task, kind}] : []))))
-    .sort((a,b) => b.date.localeCompare(a.date));
+  if (!ids.size) return [];
+  const index = getTimesheetIndex();
+  if (!index.logs) {
+    index.logs = new Map();
+    let order = 0;
+    for (const [weekDate, record] of Object.entries(state.weeks)) {
+      const dates = DAYS.map((_, day) => addDays(weekDate, day));
+      for (const kind of ["regular", "ot"]) {
+        for (const row of record[kind]) {
+          const task = index.tasks.get(row.taskId)?.task;
+          if (!task) continue;
+          let entries = index.logs.get(task.id);
+          if (!entries) index.logs.set(task.id, entries = []);
+          row.hours.forEach((value, day) => {
+            if (value) entries.push({entry:{date:dates[day], value, note:row.notes[day], task, kind}, order:order++});
+          });
+        }
+      }
+    }
+  }
+  return Array.from(ids, id => index.logs.get(id) ?? []).flat()
+    .sort((a,b) => b.entry.date.localeCompare(a.entry.date) || a.order - b.order)
+    .map(({entry}) => entry);
 }
 function projectStats(project) {
   const done = project.tasks.filter(task => task.status === "Hoàn thành").length;

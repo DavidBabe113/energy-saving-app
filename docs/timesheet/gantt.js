@@ -148,20 +148,43 @@ function ganttRows(projects) {
       if (!colors.has(node.key)) colors.set(node.key, GX_COLORS[colors.size % GX_COLORS.length]);
       node.children.push({task, color:colors.get(node.key)});
     }
-    const leafCache = new Map();
-    const leaves = node => node.task ? [node.task] : (leafCache.get(node) ?? (leafCache.set(node, node.children.flatMap(leaves)), leafCache.get(node)));
+    const ranges = new Map();
+    const range = node => {
+      if (ranges.has(node)) return ranges.get(node);
+      let result;
+      if (node.task) {
+        const {task} = node;
+        const days = taskDays(task), progress = taskProgress(task);
+        result = {start:taskStart(task), end:taskEnd(task), days, progress,
+          weight:days || 1, weightedProgress:progress * (days || 1), count:1, done:progress >= 100};
+      } else {
+        result = {start:"", end:"", weight:0, weightedProgress:0, count:0, done:true};
+        for (const child of node.children) {
+          const childRange = range(child);
+          if (childRange.start && (!result.start || childRange.start < result.start)) result.start = childRange.start;
+          if (childRange.end > result.end) result.end = childRange.end;
+          result.weight += childRange.weight;
+          result.weightedProgress += childRange.weightedProgress;
+          result.count += childRange.count;
+          result.done &&= childRange.done;
+        }
+      }
+      ranges.set(node, result);
+      return result;
+    };
     const walk = (node, level, hide = false) => {
-      if (node.task) { rows.push({kind:"task", level, hide:hide || (!ganttShowDone && taskDone(node.task)), project, task:node.task, color:node.color, name:node.task.name, start:taskStart(node.task), end:taskEnd(node.task), days:taskDays(node.task), progress:taskProgress(node.task)}); return; }
-      const inside = leaves(node);
-      const starts = inside.map(taskStart).filter(Boolean).sort(), ends = inside.map(taskEnd).filter(Boolean).sort();
-      const weight = sum(inside.map(task => taskDays(task) || 1));
-      const row = {kind:"group", level, hide:hide || (!ganttShowDone && inside.length > 0 && inside.every(taskDone)), project, key:node.key, color:colors.get(node.key), name:node.name, start:starts[0] ?? "", end:ends[ends.length - 1] ?? "",
-        progress:Math.round(sum(inside.map(task => taskProgress(task) * (taskDays(task) || 1))) / (weight || 1)), top:level === 0};
-      row.days = workdays(row.start, row.end);
-      rows.push(row);
-      // earliest first, so the bars step down like a schedule; undated rows stay at the end
-      const firstDate = child => leaves(child).map(taskStart).filter(Boolean).sort()[0] ?? "9999";
-      [...node.children].sort((a,b) => firstDate(a).localeCompare(firstDate(b))).forEach(child => walk(child, level + 1, row.hide || ganttClosed.has(node.key)));
+      const {start, end, days, progress, weight, weightedProgress, count, done} = range(node);
+      const hidden = hide || (!ganttShowDone && count > 0 && done);
+      if (node.task) {
+        rows.push({kind:"task", level, hide:hidden, project, task:node.task, color:node.color, name:node.task.name, start, end, days, progress});
+        return;
+      }
+      rows.push({kind:"group", level, hide:hidden, project, key:node.key, color:colors.get(node.key), name:node.name, start, end,
+        progress:Math.round(weightedProgress / (weight || 1)), days:workdays(start, end), top:level === 0});
+      // Earliest first, with undated rows at the end. Keep the original order for ties.
+      const firstDate = child => range(child).start || "9999";
+      const hideChildren = hidden || ganttClosed.has(node.key);
+      [...node.children].sort((a,b) => firstDate(a).localeCompare(firstDate(b))).forEach(child => walk(child, level + 1, hideChildren));
     };
     walk(root, 0);
   }
