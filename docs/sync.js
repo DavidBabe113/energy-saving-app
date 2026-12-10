@@ -1,10 +1,8 @@
 'use strict';
-// Sign-in gate + cloud sync. Everything the apps keep in this browser (localStorage and the
+// LOCAL build: settings gear only (no sign-in, no cloud). Original header: sign-in gate + cloud sync. Everything the apps keep in this browser (localStorage and the
 // LEED O&M IndexedDB) is copied to the signed-in user's own rows in Supabase (row level security),
 // so the same data shows on every device. Nothing is readable without signing in.
 (() => {
-  const URL_ = 'https://kaznoxqxkfnelvotxqqt.supabase.co';
-  const KEY = 'sb_publishable_Eg_DlWDOOjc0iC-ANP0V0A_sVnpznLw';   // publishable key: safe to ship, data is protected by RLS
   const TABLE = 'gvpm_store';
   const SKIP = /^(sb-|gvsync)|theme|gkey|gmodel|gv-om-cur|gv-om-lang/;
   const META = 'gvsync.meta';
@@ -201,22 +199,8 @@
     document.addEventListener('visibilitychange', () => cycle(false));      // also when leaving the tab, so the last edits reach the cloud
   }
 
-  const lib = document.createElement('script');
-  lib.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
-  lib.onload = async () => {
-    sb = window.supabase.createClient(URL_, KEY);
-    const { data } = await sb.auth.getSession();
-    if (data.session) { start(data.session); return; }
-    gate.querySelector('form').onsubmit = async ev => {
-      ev.preventDefault();
-      $('gMsg').textContent = '';
-      const email = $('gEmail').value.trim(), password = $('gPass').value;
-      const res = creating ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
-      if (res.error) { $('gMsg').textContent = res.error.message; return; }
-      if (!res.data.session) { $('gMsg').style.color = '#8ee09a'; $('gMsg').textContent = 'Check your email to confirm, then sign in.'; return; }
-      start(res.data.session);
-    };
-  };
-  lib.onerror = () => { $('gMsg').textContent = 'Cannot reach the sign-in service. Check the internet connection.'; };
-  document.head.appendChild(lib);
+  // local copy: no sign-in, no cloud. Everything stays in this browser on this computer.
+  gate.remove();
+  note('Saved on this computer only');
+  document.getElementById('gOut')?.remove();
 })();
