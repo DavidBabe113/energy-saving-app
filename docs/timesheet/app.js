@@ -189,6 +189,12 @@ function validateState(data) {
     project.deadline ??= ""; project.priority ??= ""; project.paid ??= ""; project.paidDate ??= ""; project.rating ??= "";
     if (!(project.deadline === "" || validDate(project.deadline)) || !["", ...PRIORITIES].includes(project.priority) || !["", ...RATINGS].includes(project.rating) || !["", "paid"].includes(project.paid) || !(project.paidDate === "" || validDate(project.paidDate))) fail();
     projectIds.add(project.id);
+    if (project.team === "Outsource") for (const task of project.tasks) {
+      const old = /^v(\d+)$/i.exec(task?.group || "");
+      if (!old) continue;
+      task.group = "Rev"+old[1].padStart(2,"0");
+      if (typeof task.name === "string") task.name = task.name.replace(/\s*·\s*v\d+$/i, "") + " · " + task.group;
+    }
     for (const task of project.tasks) {
       if (!task || ![task.id, task.name].every(value => str(value) && value.trim()) ||
           !["", ...STATUSES].includes(task.status) || !str(task.owner) ||
@@ -639,7 +645,7 @@ function statusSelect(task) {
 function exportMenu(attrs, xlsx = "export-xlsx", pdf = "export-pdf") {
   return '<details class="menu"><summary class="btn">Export ▾</summary><div class="menu-list">'+button("Excel",xlsx,"",attrs)+button("PDF",pdf,"",attrs)+'</div></details>';
 }
-// dòng tiêu đề của một đợt (v1, v2…): số tiền và đã thu hay chưa
+// dòng tiêu đề của một revision (Rev01, Rev02…): số tiền và đã thu hay chưa
 function versionRow(project, logs, group) {
   const list = project.tasks.filter(task => task.group === group);
   const cost = sum(list.map(task => costOf(finalCents(loggedCents(logs,task),task),task)));
@@ -649,15 +655,18 @@ function versionRow(project, logs, group) {
 }
 // đợt cập nhật mới (v2, v3…): tích loại việc, app tạo task chưa thu cho đợt đó
 const VERSION_PRICES = {Xref:100000, Model:100000, Prelim:130000, Final:130000, Daylight:80000};
-const nextVersion = project => "v" + (Math.max(1, ...project.tasks.map(task => Number((/^v(\d+)$/.exec(task.group || "") || [])[1] || 0))) + 1);
-// ô chọn đợt trong khung tạo/sửa task (dự án Outsource)
-const isVersion = group => /^v\d+$/.test(group || "");
+// Revision (Rev01, Rev02…) của dự án Outsource: tự gõ số trong khung tạo/sửa task
+const isRevision = group => /^Rev\d+$/.test(group || "");
+// "3", "03", "rev 3", "v3" → "Rev03"; chữ khác giữ nguyên như đã gõ
+const revisionName = text => {
+  const found = /^(?:rev|v)?\s*\.?\s*(\d{1,3})$/i.exec(String(text || "").trim());
+  return found ? "Rev"+found[1].padStart(2,"0") : String(text || "").trim();
+};
+const REVISION_SUFFIX = /\s*·\s*(?:v|rev)\s*\d+$/i;
 function versionField(project, task) {
-  const used = [...new Set(project.tasks.map(item => item.group).filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
-  const next = nextVersion(project);
-  const current = task ? task.group || "" : used.filter(isVersion).pop() || "";
-  const option = (value, text) => '<option value="'+e(value)+'"'+(value===current?" selected":"")+'>'+e(text)+'</option>';
-  return '<label class="field">Version<select name="group">'+option("","No version")+used.map(group => option(group,group)).join("")+option(next,"New "+next)+'</select></label>';
+  const last = project.tasks.map(item => item.group).filter(isRevision).sort((a,b) => a.localeCompare(b, undefined, {numeric:true})).pop() || "";
+  const current = (task ? task.group || "" : last).replace(/^Rev/, "");
+  return field("Revision (type a number: 01, 02, 03…)","group",current,'maxlength="20" autocomplete="off" placeholder="01"');
 }
 // chọn Paid / Unpaid cho từng task (chỉ dự án Outsource)
 function paySelect(project, task) {
@@ -667,7 +676,7 @@ function paySelect(project, task) {
 }
 function taskTable(project, logs) {
   const outsource = project.team === "Outsource";
-  const versioned = project.tasks.some(task => /^v\d+$/.test(task.group || ""));
+  const versioned = project.tasks.some(task => isRevision(task.group));
   const ordered = versioned ? [...project.tasks].sort((a,b) => (a.group || "").localeCompare(b.group || "", undefined, {numeric:true})) : project.tasks;
   return '<table class="task-table"><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Status</th><th>Hours</th><th>Budget (h)</th><th>Multiplier</th><th>Final hours</th><th>Price / h</th><th>Cost</th>'+(outsource ? '<th>Payment</th>' : '')+'</tr></thead><tbody>'+
     (ordered.length?ordered.map((task, index)=>{
@@ -2031,10 +2040,11 @@ document.addEventListener("submit", event => {
     const index=project.tasks.findIndex(item=>item.id===id);
     // trạng thái Paid của task giữ nguyên khi sửa; task mới của dự án Outsource là chưa thu
     if (project.team === "Outsource") {
-      const base = task.name.replace(/\s*·\s*v\d+$/i, "");
-      if (isVersion(task.group)) {
-        // dự án chưa chia đợt: việc đang có là v1
-        if (!project.tasks.some(item => isVersion(item.group))) for (const item of project.tasks) if (!item.group && item.id !== id) { item.group = "v1"; item.name += " · v1"; }
+      const base = task.name.replace(REVISION_SUFFIX, "");
+      task.group = revisionName(task.group);
+      if (isRevision(task.group)) {
+        // dự án chưa chia revision: việc đang có là Rev01
+        if (!project.tasks.some(item => isRevision(item.group))) for (const item of project.tasks) if (!item.group && item.id !== id) { item.group = "Rev01"; item.name += " · Rev01"; }
         task.name = base + " · " + task.group;
       } else if (!task.group) task.name = base;
       if (!price) task.price = VERSION_PRICES[base] || priceFor(base);
