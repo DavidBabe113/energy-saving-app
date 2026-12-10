@@ -644,22 +644,29 @@ function versionRow(project, logs, group) {
   const list = project.tasks.filter(task => task.group === group);
   const cost = sum(list.map(task => costOf(finalCents(loggedCents(logs,task),task),task)));
   const paid = list.every(task => taskPaid(project, task));
-  return '<tr class="version-row"><th scope="rowgroup" colspan="10" style="text-align:left;padding-top:16px">'+e(group)+' · '+money(cost)+' '+
+  return '<tr class="version-row"><th scope="rowgroup" colspan="11" style="text-align:left;padding-top:16px">'+e(group)+' · '+money(cost)+' '+
     (project.team === "Outsource" ? badge(paid ? "Paid" : "Unpaid", paid ? "green" : "amber") : "")+'</th></tr>';
 }
+// chọn Paid / Unpaid cho từng task (chỉ dự án Outsource)
+function paySelect(project, task) {
+  const paid = taskPaid(project, task);
+  return '<select class="status-select '+(paid ? "green" : "amber")+'" data-pay-task="'+e(task.id)+'" aria-label="Payment of '+e(task.name)+'">'+
+    '<option value=""'+(paid?"":" selected")+'>Unpaid</option><option value="paid"'+(paid?" selected":"")+'>Paid</option></select>';
+}
 function taskTable(project, logs) {
+  const outsource = project.team === "Outsource";
   const versioned = project.tasks.some(task => /^v\d+$/.test(task.group || ""));
   const ordered = versioned ? [...project.tasks].sort((a,b) => (a.group || "").localeCompare(b.group || "", undefined, {numeric:true})) : project.tasks;
-  return '<table class="task-table"><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Status</th><th>Hours</th><th>Budget (h)</th><th>Multiplier</th><th>Final hours</th><th>Price / h</th><th>Cost</th></tr></thead><tbody>'+
+  return '<table class="task-table"><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Status</th><th>Hours</th><th>Budget (h)</th><th>Multiplier</th><th>Final hours</th><th>Price / h</th><th>Cost</th>'+(outsource ? '<th>Payment</th>' : '')+'</tr></thead><tbody>'+
     (ordered.length?ordered.map((task, index)=>{
       const logged = loggedCents(logs, task);
       return (versioned && task.group && task.group !== ordered[index-1]?.group ? versionRow(project, logs, task.group) : "")+'<tr class="click-row" data-open-task="'+e(task.id)+'" tabindex="0" title="Open task details"><td><strong>'+e(task.name)+'</strong></td>'+
       '<td>'+e(task.owner||"—")+'</td><td>'+(task.due?formatDate(task.due):"—")+'</td><td>'+statusSelect(task)+
-      '</td><td class="total">'+hours(logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" value="'+taskBudget(task)+'" data-budget-task="'+e(task.id)+'" aria-label="Hour budget of '+e(task.name)+'"> '+budgetBadge(task,logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" value="'+taskMultiplier(task)+'" data-mult-task="'+e(task.id)+'" aria-label="Multiplier of '+e(task.name)+'"></td><td class="total"><strong>'+hours(finalCents(logged,task))+'</strong></td><td class="total"><input class="cell-input wide" type="number" min="0" max="1000000000" step="1000" inputmode="numeric" value="'+taskPrice(task)+'" data-price-task="'+e(task.id)+'" aria-label="Price per hour of '+e(task.name)+'"></td><td class="total"><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></td></tr>';
+      '</td><td class="total">'+hours(logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" value="'+taskBudget(task)+'" data-budget-task="'+e(task.id)+'" aria-label="Hour budget of '+e(task.name)+'"> '+budgetBadge(task,logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" value="'+taskMultiplier(task)+'" data-mult-task="'+e(task.id)+'" aria-label="Multiplier of '+e(task.name)+'"></td><td class="total"><strong>'+hours(finalCents(logged,task))+'</strong></td><td class="total"><input class="cell-input wide" type="number" min="0" max="1000000000" step="1000" inputmode="numeric" value="'+taskPrice(task)+'" data-price-task="'+e(task.id)+'" aria-label="Price per hour of '+e(task.name)+'"></td><td class="total"><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></td>'+(outsource ? '<td>'+paySelect(project, task)+'</td>' : '')+'</tr>';
     }).join(""):
-    '<tr><td colspan="10" class="empty">No tasks yet. Use the + Task button to add one.</td></tr>')+
+    '<tr><td colspan="11" class="empty">No tasks yet. Use the + Task button to add one.</td></tr>')+
     (project.tasks.length ? '<tr class="total-row"><th scope="row" colspan="4">Total</th><td class="total">'+hours(sum(project.tasks.map(task=>loggedCents(logs,task))))+'</td><td></td><td></td><td class="total">'+
-      hours(sum(project.tasks.map(task=>finalCents(loggedCents(logs,task),task))))+'</td><td></td><td class="total"><strong>'+money(sum(project.tasks.map(task=>costOf(finalCents(loggedCents(logs,task),task),task))))+'</strong></td></tr>' : '')+'</tbody></table>';
+      hours(sum(project.tasks.map(task=>finalCents(loggedCents(logs,task),task))))+'</td><td></td><td class="total"><strong>'+money(sum(project.tasks.map(task=>costOf(finalCents(loggedCents(logs,task),task),task))))+'</strong></td>'+(outsource ? '<td></td>' : '')+'</tr>' : '')+'</tbody></table>';
 }
 function logTable(logs) {
   return '<table><thead><tr><th>Date</th><th>Task</th><th>Type</th><th>Hours</th><th>Note</th></tr></thead><tbody>'+
@@ -1765,6 +1772,14 @@ document.addEventListener("change", event => {
     const id = input.dataset.budgetTask, value = input.value === "" ? NaN : Number(input.value);
     if (!validBudget(value)) { notify("Enter an hour budget from 0 to "+BUDGET_MAX+".",true); render(); return; }
     if (save(data => { const task = data.projects.flatMap(project => project.tasks).find(item => item.id === id); if (!task) throw new Error("Task not found."); task.budget = value; })) render();
+  } else if (input.dataset.payTask) {
+    const id = input.dataset.payTask;
+    if (save(data => {
+      const owner = data.projects.find(project => project.tasks.some(item => item.id === id)); if (!owner) throw new Error("Task not found.");
+      owner.tasks.forEach(task => { task.paid ??= owner.paid; if (task.id === id) task.paid = input.value; });
+      owner.paid = owner.tasks.every(task => task.paid === "paid") ? "paid" : "";
+      owner.paidDate = owner.paid ? today() : "";
+    })) { render(); notify("Payment updated."); }
   } else if (input.dataset.statusTask) {
     const id = input.dataset.statusTask;
     if (save(data => { const task = data.projects.flatMap(project => project.tasks).find(item => item.id === id); if (!task) throw new Error("Task not found."); const before = {status:task.status}; task.status = input.value; syncTask(task, before); })) { render(); notify("Status updated."); }
