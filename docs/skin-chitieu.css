@@ -34,4 +34,4 @@ html:root[data-theme] .jw,html:root[data-theme] #payPicked,html:root[data-theme]
 html:root[data-theme] input:focus,html:root[data-theme] textarea:focus,html:root[data-theme] select:focus{box-shadow:0 0 0 1px var(--ink)}
 
 /* Settings live in the shared gear at the bottom of the left column */
-html:root[data-theme] #openSettings{display:none!important}
+#openSettings,html:root[data-theme] #openSettings{display:none!important}

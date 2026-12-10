@@ -51,8 +51,7 @@
   function setLangKeys(l) { localStorage.setItem('pm.lang', l); localStorage.setItem('gv-energy-lang', l); localStorage.setItem('gv-om-lang', l); }
   function applyLang(l) {
     setLangKeys(l);
-    const en = document.querySelector('iframe[name=energy]')?.contentDocument?.querySelector('#settingsDlg input[name=lang][value=' + l + ']');
-    if (en) en.click();                                                  // Energy saves its data, then reloads itself in the new language
+    try { document.querySelector('iframe[name=energy]')?.contentWindow.location.reload(); } catch {}   // Energy reads the stored language when it loads
     const om = document.querySelector('iframe[name=audit]')?.contentDocument;
     const b = om?.getElementById('bLang');
     if (b && om.documentElement.lang !== l && !(b.textContent.includes('English') === (l === 'vi'))) b.click();
@@ -107,7 +106,7 @@
       gear.id = 'gear'; gear.type = 'button'; gear.title = 'Settings'; gear.setAttribute('aria-label', 'Settings'); gear.textContent = '⚙';
       foot.appendChild(gear);
       panel = document.createElement('div'); panel.id = 'acct'; panel.hidden = true;
-      panel.innerHTML = '<h3>Settings</h3><div class="em" id="acctEmail"></div><div id="acctState"></div><button type="button" id="gTheme"></button><button type="button" id="gTs">Timesheet settings</button><button type="button" id="gLang"></button><button type="button" id="gExp">Expenses settings</button><button type="button" id="gOut">Sign out</button>';
+      panel.innerHTML = '<h3>Settings</h3><div class="em" id="acctEmail"></div><div id="acctState"></div><button type="button" id="gTheme"></button><button type="button" id="gTs">Timesheet settings</button><button type="button" id="gLang"></button><button type="button" id="gOut">Sign out</button>';
       document.body.appendChild(panel);
       gear.onclick = ev => { ev.stopPropagation(); panel.hidden = !panel.hidden; };
       document.addEventListener('click', ev => { if (!panel.hidden && ev.target.id !== 'theme' && !panel.contains(ev.target)) panel.hidden = true; });
@@ -116,7 +115,6 @@
       mode();
       const open = (app, button) => { panel.hidden = true; window.gvShow?.(app); let tries = 0; const t = setInterval(() => { const b = document.querySelector('iframe[name=' + app + ']')?.contentDocument?.querySelector(button); if (b || ++tries > 30) { clearInterval(t); b?.click(); } }, 150); };
       $('gTs').onclick = () => open('timesheet', '#settings-btn');
-      $('gExp').onclick = () => open('chitieu', '#openSettings');
       const lang = () => localStorage.getItem('pm.lang') || localStorage.getItem('gv-energy-lang') || 'en';
       const showLang = () => { $('gLang').textContent = 'Language: ' + (lang() === 'vi' ? 'Tiếng Việt' : 'English') + '  (switch)'; };
       showLang();

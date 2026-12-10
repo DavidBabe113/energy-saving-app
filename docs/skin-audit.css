@@ -84,4 +84,4 @@ html:root[data-theme] body:has(#scr:not([hidden])) header.bar,html:root[data-the
 html:root[data-theme] #scr .pghd{justify-content:flex-end}
 
 /* top 48px band: title (shared bar) on the left, Import / Export on the right */
-@media (min-width:761px){html:root[data-theme] body{padding-top:48px}}
+@media (min-width:761px){html:root[data-theme] body{padding-top:84px}}

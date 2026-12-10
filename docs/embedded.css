@@ -36,8 +36,8 @@
 
 /* no band along the top: Import / Export float on the title line, content starts right under it */
 @media screen and (min-width:761px) {
-  :root.embedded .sidebar { position:fixed; top:0; right:0; left:auto; width:auto; height:48px; background:transparent !important; border:0 !important; box-shadow:none !important; z-index:20; }
-  :root.embedded main { padding-top:58px !important; }
+  :root.embedded .sidebar { position:fixed; top:0; right:0; left:auto; width:auto; height:84px; padding-right:28px; background:transparent !important; border:0 !important; box-shadow:none !important; z-index:20; }
+  :root.embedded main { padding-top:92px !important; }
 }
 
 /* same pill buttons for Import / Export / Save on every tool; no lines along the top */
@@ -49,6 +49,5 @@
 }
 
 @media screen and (min-width:761px) {
-  :root.embedded .sidebar { background:var(--bg-solid, #fff) !important; border-bottom-left-radius:12px; }
-  :root.embedded[data-theme="dark"] .sidebar { background:#000 !important; }
+  :root.embedded .sidebar { background:transparent !important; border-radius:0; }
 }
