@@ -128,10 +128,15 @@
     $('acctEmail').textContent = user ? user.email : '';
     $('acctState').textContent = text;
   }
-  async function pull() {
-    const { data, error } = await sb.from(TABLE).select('key,value,updated_at');
+  async function pull(local) {
+    // light list first (key + time); values are downloaded only for rows that changed in the cloud since our last sync
+    const head = await sb.from(TABLE).select('key,updated_at');
+    if (head.error) throw head.error;
+    const m = meta();
+    const stale = head.data.filter(row => !m[row.key] || m[row.key].at !== row.updated_at).map(row => row.key);
+    if (!stale.length) return 0;
+    const { data, error } = await sb.from(TABLE).select('key,value,updated_at').in('key', stale);
     if (error) throw error;
-    const m = meta(), local = await snapshot();
     let changed = 0;
     for (const row of data) {
       const text = canon(JSON.stringify(row.value)), mine = m[row.key];
@@ -146,8 +151,8 @@
     saveMeta(m);
     return changed;
   }
-  async function push() {
-    const m = meta(), local = await snapshot(), rows = [];
+  async function push(local) {
+    const m = meta(), rows = [];
     for (const [k, text] of Object.entries(local)) {
       const h = hash(text);
       if (!m[k] || m[k].h !== h) rows.push({ key: k, value: JSON.parse(text), user_id: user.id, updated_at: new Date().toISOString() });
@@ -175,10 +180,12 @@
     if (busy) return;
     busy = true;
     try {
-      const got = await pull();
+      let local = await snapshot();                       // read once per round: it walks all stored data
+      const got = await pull(local);
+      if (got) local = await snapshot();
       if (got && first && !sessionStorage.getItem('gvsync.reloaded')) { sessionStorage.setItem('gvsync.reloaded', '1'); location.reload(); return; }
       if (got && !first) toast();
-      await push();
+      await push(local);
       note('Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     } catch (err) { note('Sync failed: ' + (err.message || err)); }
     busy = false;
@@ -190,8 +197,8 @@
     note('Syncing…');
     await cycle(true);
     sessionStorage.removeItem('gvsync.reloaded');
-    setInterval(() => cycle(false), 8000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) cycle(false); });
+    setInterval(() => { if (!document.hidden) cycle(false); }, 60000);   // light on the browser: the data walk is heavy for big O&M reports
+    document.addEventListener('visibilitychange', () => cycle(false));      // also when leaving the tab, so the last edits reach the cloud
   }
 
   const lib = document.createElement('script');
