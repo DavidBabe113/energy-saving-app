@@ -608,7 +608,7 @@ function projectHtml() {
   const stats = projectStats(project);
   const cost = sum(project.tasks.map(task => costOf(finalCents(loggedCents(stats.logs,task),task),task)));
   return '<header class="page-head project-head"><div class="head-row"><div class="actions">'+button("Projects","project-list","text")+badge(project.code)+badge(typeLabel(project.type)+(project.rating?" · "+project.rating:""),"blue")+(project.team?badge(project.team,teamTone(project.team)):"")+(project.team==="Outsource"?badge(paidLabel(project)+(project.paid&&project.paidDate?" "+formatDate(project.paidDate):""),paidLabel(project)==="Paid"?"green":"amber"):"")+priorityBadge(project.priority)+deadlineBadge(project)+'</div><div class="actions">'+
-    button("Edit project","edit-project")+exportMenu('data-scope="project"')+button("Add template tasks","apply-template")+(project.team==="Outsource"?button("+ Version","new-version","",'data-id="'+e(project.id)+'"'):"")+button("+ Task","new-task","primary")+'</div></div>'+'<h1>'+e(project.name)+'</h1>'+'</header><div class="metrics '+(cost||project.team==="Outsource"?"five":"four")+'">'+metric("Done",stats.done+" / "+stats.count)+
+    button("Edit project","edit-project")+exportMenu('data-scope="project"')+button("Add template tasks","apply-template")+button("+ Task","new-task","primary")+'</div></div>'+'<h1>'+e(project.name)+'</h1>'+'</header><div class="metrics '+(cost||project.team==="Outsource"?"five":"four")+'">'+metric("Done",stats.done+" / "+stats.count)+
     metric("Overdue",stats.late)+metric("Hours logged",hours(stats.total))+metric("Final hours",hours(sum(project.tasks.map(task=>finalCents(loggedCents(stats.logs,task),task)))))+(cost||project.team==="Outsource"?metric("Cost",money(cost)):"")+'</div><div class="overview-grid '+"solo"+'">'+
     '<section class="panel"><div class="tabbar" aria-label="Project content">'+
     button("Tasks","project-tab",projectTab==="tasks"?"soft":"",'data-tab="tasks" aria-pressed="'+(projectTab==="tasks")+'"')+
@@ -650,29 +650,14 @@ function versionRow(project, logs, group) {
 // đợt cập nhật mới (v2, v3…): tích loại việc, app tạo task chưa thu cho đợt đó
 const VERSION_PRICES = {Xref:100000, Model:100000, Prelim:130000, Final:130000, Daylight:80000};
 const nextVersion = project => "v" + (Math.max(1, ...project.tasks.map(task => Number((/^v(\d+)$/.exec(task.group || "") || [])[1] || 0))) + 1);
-function versionDialog(id, opener) {
-  const project = state.projects.find(item => item.id === id); if (!project) return;
-  const version = nextVersion(project);
-  openDialog("New version "+version+" · "+project.name, '<form id="version-form" data-id="'+e(id)+'" class="dialog-body" style="padding:0">'+
-    '<p class="muted">Tick the work in this update. Then log hours on these tasks in Timesheet.</p>'+
-    Object.keys(VERSION_PRICES).map(name => '<label style="display:flex;gap:10px;padding:6px 0"><input type="checkbox" name="work" value="'+name+'"> '+name+' · '+money(VERSION_PRICES[name])+' / h</label>').join("")+
-    '<div class="dialog-actions">'+button("Cancel","cancel")+'<button class="btn primary" type="submit">Create '+version+'</button></div></form>', opener);
-}
-function addVersion(id, work) {
-  let version = "";
-  if (save(data => {
-    const project = data.projects.find(item => item.id === id); if (!project) throw new Error("Project not found.");
-    version = nextVersion(project);
-    // dự án chưa chia đợt: việc đang có là v1
-    const first = !project.tasks.some(task => /^v\d+$/.test(task.group || ""));
-    for (const task of project.tasks) {
-      task.paid ??= project.paid;
-      if (first && !task.group) { task.group = "v1"; task.name += " · v1"; }
-    }
-    const owner = [...project.tasks].reverse().find(task => task.owner)?.owner || "";
-    for (const name of work) project.tasks.push({...newTask({name:name+" · "+version, price:VERSION_PRICES[name], group:version}), owner, paid:""});
-    project.paid = ""; project.paidDate = "";
-  })) { modal.close(); render(); notify(version+" created."); }
+// ô chọn đợt trong khung tạo/sửa task (dự án Outsource)
+const isVersion = group => /^v\d+$/.test(group || "");
+function versionField(project, task) {
+  const used = [...new Set(project.tasks.map(item => item.group).filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+  const next = nextVersion(project);
+  const current = task ? task.group || "" : used.filter(isVersion).pop() || "";
+  const option = (value, text) => '<option value="'+e(value)+'"'+(value===current?" selected":"")+'>'+e(text)+'</option>';
+  return '<label class="field">Version<select name="group">'+option("","No version")+used.map(group => option(group,group)).join("")+option(next,"New "+next)+'</select></label>';
 }
 // chọn Paid / Unpaid cho từng task (chỉ dự án Outsource)
 function paySelect(project, task) {
@@ -1526,10 +1511,11 @@ function afterField(task) {
   return choices.length ? '<fieldset class="field gx-after"><legend>Starts after</legend>'+choices.map(item => '<label><input type="checkbox" name="after" value="'+e(item.id)+'"'+(task?.after?.includes(item.id)?" checked":"")+'> '+e((item.group ? item.group+" › " : "")+item.name)+'</label>').join("")+'</fieldset>' : "";
 }
 function editTaskForm(task, opener) {
+  const project = state.projects.find(item => item.id === projectId), outsource = project?.team === "Outsource";
   openDialog(task?"Edit task":"Add task",'<form id="task-form" class="dialog-body" data-id="'+e(task?.id||"")+'" style="padding:0">'+
     field("Task name","name",task?.name,'required autofocus maxlength="140"')+
-    field("Owner","owner",task?.owner,'maxlength="100"')+
-    field("Group (use > for sub groups, e.g. Design > Energy)","group",task?.group ?? "",'maxlength="140"')+
+    field("Owner","owner",task ? task.owner : outsource ? [...project.tasks].reverse().find(item => item.owner)?.owner ?? "" : "",'maxlength="100"')+
+    (outsource ? versionField(project, task) : field("Group (use > for sub groups, e.g. Design > Energy)","group",task?.group ?? "",'maxlength="140"'))+
     field("Start date","start",task?.start,'type="date"')+
     field("Due date","due",task?.due,'type="date"')+
     field("Progress (%)","progress",task?.progress ?? 0,'type="number" min="0" max="100" step="1" inputmode="numeric"')+
@@ -1745,7 +1731,6 @@ document.addEventListener("click", event => {
     case "undo": undoChange(id); break;
     case "chart-by": chartBy = control.dataset.value; render(); break;
     case "chart-unit": chartUnit = control.dataset.value; render(); break;
-    case "new-version": versionDialog(id, control); break;
     case "metric-detail": metricDetail(control.dataset.metric, control); break;
     case "select-project":
       if (modal.open) modal.close();
@@ -1960,11 +1945,6 @@ document.addEventListener("submit", event => {
     })) { modal.close(); render(); notify("Schedule ready: "+result.added+" task(s) added, "+result.dated+" dated."); }
     return;
   }
-  if (form.id==="version-form") {
-    const work = fields.getAll("work");
-    if (!work.length) { notify("Tick at least one kind of work.", true); return; }
-    addVersion(form.dataset.id, work); return;
-  }
   if (form.id==="import-form") { commitImport(fields); return; }
   if (form.id==="prices-form") {
     const items = parseTaskList(fields.get("prices")).filter(item => item.price);
@@ -2049,6 +2029,18 @@ document.addEventListener("submit", event => {
     const project = data.projects.find(item=>item.id===projectId);
     if (!project) throw new Error("No projects found.");
     const index=project.tasks.findIndex(item=>item.id===id);
+    // trạng thái Paid của task giữ nguyên khi sửa; task mới của dự án Outsource là chưa thu
+    if (project.team === "Outsource") {
+      const base = task.name.replace(/\s*·\s*v\d+$/i, "");
+      if (isVersion(task.group)) {
+        // dự án chưa chia đợt: việc đang có là v1
+        if (!project.tasks.some(item => isVersion(item.group))) for (const item of project.tasks) if (!item.group && item.id !== id) { item.group = "v1"; item.name += " · v1"; }
+        task.name = base + " · " + task.group;
+      } else if (!task.group) task.name = base;
+      if (!price) task.price = VERSION_PRICES[base] || priceFor(base);
+      if (index<0) { for (const item of project.tasks) item.paid ??= project.paid; task.paid = ""; project.paid = ""; project.paidDate = ""; }
+    }
+    if (index>=0 && project.tasks[index].paid !== undefined) task.paid = project.tasks[index].paid;
     syncTask(task, index<0 ? {} : project.tasks[index]);
     if (index<0) project.tasks.push(task); else project.tasks[index]=task;
     const need = earliestStart(project, task);
