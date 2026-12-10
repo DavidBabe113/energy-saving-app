@@ -14,9 +14,18 @@ const Hub = (() => {
   const unpaid = () => rows.filter(r => teamOf(r) === 'Outsource' && r.ts && !r.ts.paid);
   const statusOf = t => !t ? ['-', ''] : !t.count ? ['No tasks', ''] : t.done === t.count ? ['Done', 'ok'] : t.late ? ['Late', 'bad'] : t.done || t.hours ? ['In progress', 'doing'] : ['Not started', ''];
 
+  let auditBridge = null, auditStarted = false;
   async function refresh() {
     const mine = ++run;
-    const [ts, en, au] = await Promise.all([tool('timesheet'), tool('energy'), tool('audit').catch(() => null)]);
+    // the list appears at once from Timesheet and Energy; the big LEED O&M app loads in the background and fills its column when ready
+    const [ts, en] = await Promise.all([tool('timesheet'), tool('energy')]);
+    const au = auditBridge;
+    if (!au && !auditStarted) {
+      auditStarted = true;
+      setTimeout(() => {
+        Promise.race([tool('audit'), new Promise(resolve => setTimeout(() => resolve(null), 20000))]).then(bridge => { auditBridge = bridge; if (bridge) refresh(); }).catch(() => {});
+      }, 1500);
+    }
     const timesheet = ts.list(), energy = await en.list();
     // the job-type filter follows the list kept in Timesheet Settings
     const picker = $('#hubTeam');
@@ -102,11 +111,15 @@ const Hub = (() => {
     (await tool('timesheet')).add(info);
     await (await tool('energy')).add(info);
     // đúng loại dịch vụ thì LEED O&M / Scorecard nhận dự án ngay
-    const au = await tool('audit').catch(() => null);
-    if (au && info.type === 'LEED O+M') await au.addReport(info.name);
-    if (au && info.type === 'LEED BD+C') await au.addScorecard(info.name, info.rating);
     message('');
-    await refresh();
+    await refresh();                                  // the new project shows at once
+    if (info.type === 'LEED O+M' || info.type === 'LEED BD+C') {
+      const au = await Promise.race([tool('audit').catch(() => null), new Promise(resolve => setTimeout(() => resolve(null), 20000))]);
+      auditBridge = auditBridge || au;
+      if (au && info.type === 'LEED O+M') await au.addReport(info.name);
+      if (au && info.type === 'LEED BD+C') await au.addScorecard(info.name, info.rating);
+      await refresh();
+    }
   }
 
   let showFn = () => {}, current = '';
