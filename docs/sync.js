@@ -3,8 +3,8 @@
 // LEED O&M IndexedDB) is copied to the signed-in user's own rows in Supabase (row level security),
 // so the same data shows on every device. Nothing is readable without signing in.
 (() => {
-  const URL_ = 'https://kaznoxqxkfnelvotxqqt.supabase.co';
-  const KEY = 'sb_publishable_Eg_DlWDOOjc0iC-ANP0V0A_sVnpznLw';   // publishable key: safe to ship, data is protected by RLS
+  const URL_ = '';   // để trống: không đăng nhập, không đồng bộ, dữ liệu chỉ nằm trên máy này
+  const KEY = '';    // publishable key của dự án Supabase mới (khi muốn bật lại đồng bộ)
   const TABLE = 'gvpm_store';
   const SKIP = /^(sb-|gvsync)|theme|gkey|gmodel|gv-om-cur|gv-om-lang/;
   const META = 'gvsync.meta';
@@ -38,10 +38,10 @@
     <input id="gEmail" type="email" placeholder="Email" autocomplete="username" required>
     <input id="gPass" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password" required minlength="6">
     <div class="msg" id="gMsg"></div><button id="gGo" type="submit">Sign in</button><button type="button" class="alt" id="gSwap" hidden>New here? Create account</button></form>`;
-  document.documentElement.appendChild(gate);
+  if (URL_) document.documentElement.appendChild(gate);
   let creating = false;
   const $ = id => document.getElementById(id);
-  $('gSwap').onclick = () => {
+  gate.querySelector('#gSwap').onclick = () => {
     creating = !creating;
     $('gGo').textContent = creating ? 'Create account' : 'Sign in';
     $('gSwap').textContent = creating ? 'Have an account? Sign in' : 'New here? Create account';
@@ -111,8 +111,9 @@
       document.body.appendChild(panel);
       gear.onclick = ev => { ev.stopPropagation(); panel.hidden = !panel.hidden; };
       document.addEventListener('click', ev => { if (!panel.hidden && ev.target.id !== 'theme' && !panel.contains(ev.target)) panel.hidden = true; });
-      $('gPw').onclick = () => { panel.hidden = true; passwordBox(); };
-      $('gOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+      if (URL_) $('gPw').onclick = () => { panel.hidden = true; passwordBox(); };
+      if (!URL_) { $('gPw').remove(); $('gOut').remove(); }
+      else $('gOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
       const mode = () => { $('gTheme').textContent = (document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'); };
       mode();
       const open = (app, button) => { panel.hidden = true; window.gvShow?.(app); let tries = 0; const t = setInterval(() => { const b = document.querySelector('iframe[name=' + app + ']')?.contentDocument?.querySelector(button); if (b || ++tries > 30) { clearInterval(t); b?.click(); } }, 150); };
@@ -229,6 +230,9 @@
     document.addEventListener('visibilitychange', () => cycle(false));      // also when leaving the tab, so the last edits reach the cloud
   }
 
+  // đổi sang dự án cloud khác thì quên mốc đồng bộ cũ, để dữ liệu trên máy được đẩy lên đầy đủ
+  if (!URL_) { note('Saved on this device only'); return; }
+  if (localStorage.getItem('gvsync.project') !== URL_) { localStorage.removeItem(META); localStorage.setItem('gvsync.project', URL_); }
   const lib = document.createElement('script');
   lib.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
   lib.onload = async () => {
