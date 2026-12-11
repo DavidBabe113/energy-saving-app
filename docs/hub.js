@@ -228,14 +228,17 @@ const Hub = (() => {
     const fail = err => message(err.message);
     $('#hubSearch').addEventListener('input', draw);
     $('#hubLib').addEventListener('click', () => { library = !library; message(''); draw(); });
-    const exportList = async format => {
+    const exportList = async choice => {
+      const [format, by] = choice.split('-');
       const ids = shownRows.map(r => r.ts?.id).filter(Boolean);
+      // theo owner: dự án đã đóng mà còn tiền chưa thu vẫn phải có trong file
+      if (by && !library && team === 'Outsource') ids.push(...unpaid().filter(r => r.ts.closed).map(r => r.ts.id));
       if (!ids.length) { message('No project to export.'); return; }
       const label = team === 'Personal' ? 'Private' : team;
       const ts = await tool('timesheet');
       // PDF: cửa sổ in mở trong khung Timesheet nên khung đó phải đang hiện
       if (format === 'pdf') show('timesheet', true);
-      ts.exportProjects(ids, format, team === 'Outsource', label);
+      ts[by ? 'exportByOwner' : 'exportProjects'](ids, format, team === 'Outsource', label);
       if (format === 'pdf') show('projects');
     };
     // nút Payment status: danh sách dự án Outsource chưa thanh toán để tick nhanh

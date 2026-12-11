@@ -79,6 +79,7 @@
       return page === 'summary' ? exportSummary(format) : exportHoursLog(format);
     },
     exportProjects: (ids, format, withCost, label) => exportProjectList(ids.map(find).filter(Boolean), format, withCost, label),
+    exportByOwner: (ids, format, withCost, label) => exportByOwner(ids.map(find).filter(Boolean), format, withCost, label),
     // loại dự án đang xem (chung cho cả khung): lọc Summary, Gantt và danh sách dự án của Timesheet
     setTeam(name) { const value = name === 'All' ? '' : name; summaryTeam = value; projectFilter.team = value; summaryProject = ''; render(); },
     // Summary và Timesheet là hai trang của Timesheet, chọn từ danh sách bên trái của khung chung

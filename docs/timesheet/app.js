@@ -1135,6 +1135,7 @@ function workbookFor(project, tasks) {
   const log = [["Date","Task","Type","Hours","Note"].map(B), ...[...logs].reverse().map(entry => [formatDate(entry.date), entry.task.name, entry.kind === "ot" ? "OT" : "Regular", {v:entry.value/100, s:2}, entry.note ? {v:entry.note, s:4} : ""])];
   return buildXlsx([
     {name:"Summary", widths:[34,18,12,16,14,12,14,16,16], rows:summary},
+    groupSheet([{...project, tasks}], true),
     {name:"Hours log", widths:[12,34,10,10,50], rows:log}
   ]);
 }
@@ -1154,20 +1155,95 @@ function exportProjectList(projects, format, withCost, label) {
       ["Code","Project","Service","Team","Tasks done","Hours logged","Final hours"].concat(withCost ? ["Cost (VND)","Payment","Paid on"] : []).map(B),
       ...items.map(({p, s, final, cost}) => [p.code, p.name, typeLabel(p.type)+(p.rating?" · "+p.rating:""), p.team || "GreenViet", s.done+" / "+s.count, {v:s.total/100, s:2}, {v:final/100, s:2}].concat(withCost ? [{v:cost, s:0}, paidText(p), p.paidDate ? formatDate(p.paidDate) : ""] : [])),
       [B("Total"),"","","","", {f:"SUM(F"+first+":F"+last+")", v:sum(items.map(i=>i.s.total))/100, s:3}, {f:"SUM(G"+first+":G"+last+")", v:sum(items.map(i=>i.final))/100, s:3}].concat(withCost ? [{f:"SUM(H"+first+":H"+last+")", v:sum(items.map(i=>i.cost)), s:3}] : [])];
-    download(buildXlsx([{name:"Projects", widths:[10,36,18,14,12,14,14,18,12,12], rows}]), name + ".xlsx");
+    download(buildXlsx([{name:"Projects", widths:[10,36,18,14,12,14,14,18,12,12], rows}, groupSheet(projects, withCost)]), name + ".xlsx");
     notify("Excel file created.");
     return true;
   }
   let box = document.getElementById("print-report");
   if (!box) { box = document.createElement("div"); box.id = "print-report"; document.body.append(box); }
   box.innerHTML = '<h1>Projects'+(label ? " · "+e(label) : "")+'</h1><p class="muted">Exported '+formatDate(stamp)+'</p><table><thead><tr><th>Code</th><th>Project</th><th>Service</th><th>Tasks done</th><th>Hours</th><th>Final hours</th>'+(withCost ? "<th>Cost</th><th>Payment</th>" : "")+'</tr></thead><tbody>'+
-    items.map(({p, s, final, cost}) => '<tr><td>'+e(p.code)+'</td><td>'+e(p.name)+'</td><td>'+e(typeLabel(p.type)+(p.rating?" · "+p.rating:""))+'</td><td class="num">'+s.done+' / '+s.count+'</td><td class="num">'+hours(s.total)+'</td><td class="num">'+hours(final)+'</td>'+(withCost ? '<td class="num"><strong>'+money(cost)+'</strong></td><td>'+paidText(p)+(p.paid === "paid" && p.paidDate ? " "+formatDate(p.paidDate) : "")+'</td>' : "")+'</tr>').join("")+
+    items.map(({p, s, final, cost}) => '<tr><td>'+e(p.code)+'</td><td>'+e(p.name)+'</td><td>'+e(typeLabel(p.type)+(p.rating?" · "+p.rating:""))+'</td><td class="num">'+s.done+' / '+s.count+'</td><td class="num">'+hours(s.total)+'</td><td class="num">'+hours(final)+'</td>'+(withCost ? '<td class="num"><strong>'+money(cost)+'</strong></td><td>'+paidText(p)+(p.paid === "paid" && p.paidDate ? " "+formatDate(p.paidDate) : "")+'</td>' : "")+'</tr>'+
+      groupTotals(p).filter(g => g.group !== "No group").map(g => '<tr class="muted"><td></td><td colspan="2">&nbsp;&nbsp;↳ '+e(g.group)+'</td><td class="num">'+g.done+' / '+g.count+'</td><td class="num">'+hours(g.logged)+'</td><td class="num">'+hours(g.final)+'</td>'+(withCost ? '<td class="num">'+money(g.cost)+'</td><td>'+(g.unpaid ? "Unpaid "+money(g.unpaid) : "Paid")+'</td>' : "")+'</tr>').join("")).join("")+
     '<tr class="sum"><td colspan="4">Total</td><td class="num">'+hours(sum(items.map(i=>i.s.total)))+'</td><td class="num">'+hours(sum(items.map(i=>i.final)))+'</td>'+(withCost ? '<td class="num">'+money(sum(items.map(i=>i.cost)))+'</td><td>Unpaid '+money(sum(items.map(i=>unpaidCost(i.p,i.s.logs))))+'</td>' : "")+'</tr></tbody></table>';
   document.body.classList.add("printing");
   const done = () => { document.body.classList.remove("printing"); box.innerHTML = ""; window.removeEventListener("afterprint", done); };
   window.addEventListener("afterprint", done);
   notify("In the print window, choose Save as PDF.");
   window.print();
+  return true;
+}
+// Số liệu theo group (Rev01, Design, Construction…) của một dự án, dùng cho mọi file xuất
+function groupTotals(project, tasks = project.tasks) {
+  const logs = projectStats(project).logs, groups = new Map();
+  for (const task of tasks) {
+    const key = task.group || "No group", logged = loggedCents(logs, task), final = finalCents(logged, task), cost = costOf(final, task);
+    const g = groups.get(key) || {group:key, count:0, done:0, logged:0, final:0, cost:0, unpaid:0};
+    g.count++; if (task.status === "Hoàn thành") g.done++;
+    g.logged += logged; g.final += final; g.cost += cost; if (!taskPaid(project, task)) g.unpaid += cost;
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a,b) => a.group.localeCompare(b.group, undefined, {numeric:true}));
+}
+function groupSheet(projects, withCost) {
+  const head = ["Code","Project","Group","Tasks done","Hours logged","Final hours"].concat(withCost ? ["Cost (VND)","Paid (VND)","Not paid (VND)"] : []);
+  const rows = projects.flatMap(p => groupTotals(p).map(g => [p.code, p.name, g.group, g.done+" / "+g.count, {v:g.logged/100, s:2}, {v:g.final/100, s:2}]
+    .concat(withCost ? [{v:g.cost, s:0}, {v:g.cost-g.unpaid, s:0}, {v:g.unpaid, s:0}] : [])));
+  return {name:"By group", widths:[10,36,22,12,14,14,16,16,16], rows:[head.map(text => ({v:text, s:1})), ...rows]};
+}
+// Xuất theo owner: bảng tổng, rồi mỗi owner một sheet (Excel) hoặc một trang (PDF)
+function exportByOwner(projects, format, withCost, label) {
+  const owners = new Map();
+  for (const p of projects) {
+    const logs = projectStats(p).logs;
+    for (const task of p.tasks) {
+      const final = finalCents(loggedCents(logs, task), task), cost = costOf(final, task);
+      if (!final && !cost) continue;
+      const name = (task.owner || "").trim() || "No owner";
+      if (!owners.has(name)) owners.set(name, []);
+      owners.get(name).push({p, task, final, cost, paid:taskPaid(p, task)});
+    }
+  }
+  if (!owners.size) { notify("No task with hours or cost to export.", true); return false; }
+  const groups = [...owners].sort(([a],[b]) => a.localeCompare(b)).map(([owner, items]) => ({owner, items,
+    final:sum(items.map(i => i.final)), cost:sum(items.map(i => i.cost)), unpaid:sum(items.filter(i => !i.paid).map(i => i.cost))}));
+  // trong mỗi owner: gom theo dự án + group, mỗi cụm một dòng cộng
+  for (const g of groups) {
+    const map = new Map();
+    for (const i of g.items) {
+      const key = i.p.id + "|" + (i.task.group || "");
+      const part = map.get(key) || {p:i.p, group:i.task.group || "No group", items:[], final:0, cost:0, unpaid:0};
+      part.items.push(i); part.final += i.final; part.cost += i.cost; if (!i.paid) part.unpaid += i.cost;
+      map.set(key, part);
+    }
+    g.parts = [...map.values()].sort((a,b) => a.p.code.localeCompare(b.p.code, undefined, {numeric:true}) || a.group.localeCompare(b.group, undefined, {numeric:true}));
+  }
+  const stamp = today(), name = "by-owner-" + safeName(label || "all") + "-" + stamp;
+  const head = ["Code","Project","Group","Task","Final hours"].concat(withCost ? ["Price / h (VND)","Cost (VND)","Payment"] : []);
+  if (format === "xlsx") {
+    const B = text => ({v:text, s:1}), used = new Set(["summary"]);
+    const sheetName = owner => {
+      const base = owner.replace(/[\[\]:*?\/\\]/g, " ").slice(0, 28).trim() || "Owner";
+      let next = base, n = 2;
+      while (used.has(next.toLowerCase())) next = base + " " + n++;
+      used.add(next.toLowerCase());
+      return next;
+    };
+    const summary = [[B("By owner"), label || "All"], [B("Exported"), formatDate(stamp)], [],
+      ["Owner","Final hours"].concat(withCost ? ["Cost (VND)","Paid (VND)","Not paid (VND)"] : []).map(B),
+      ...groups.map(g => [g.owner, {v:g.final/100, s:2}].concat(withCost ? [{v:g.cost, s:0}, {v:g.cost-g.unpaid, s:0}, {v:g.unpaid, s:0}] : [])),
+      [B("Total"), {v:sum(groups.map(g => g.final))/100, s:3}].concat(withCost ? [{v:sum(groups.map(g => g.cost)), s:3}, {v:sum(groups.map(g => g.cost-g.unpaid)), s:3}, {v:sum(groups.map(g => g.unpaid)), s:3}] : [])];
+    const sheets = groups.map(g => ({name:sheetName(g.owner), widths:[10,30,12,30,12,16,16,10], rows:[[B("Owner"), g.owner], [B("Exported"), formatDate(stamp)], [], head.map(B),
+      ...g.parts.flatMap(part => [...part.items.map(i => [i.p.code, i.p.name, part.group, i.task.name, {v:i.final/100, s:2}].concat(withCost ? [{v:taskPrice(i.task), s:0}, {v:i.cost, s:0}, i.paid ? "Paid" : "Unpaid"] : [])),
+        [B("Subtotal"), B(part.p.code), B(part.group), "", {v:part.final/100, s:3}].concat(withCost ? ["", {v:part.cost, s:3}, part.unpaid ? "Unpaid " + money(part.unpaid) : "Paid"] : [])]),
+      [B("Total"),"","","", {v:g.final/100, s:3}].concat(withCost ? ["", {v:g.cost, s:3}, "Unpaid " + money(g.unpaid)] : [])]}));
+    download(buildXlsx([{name:"Summary", widths:[24,14,16,16,16], rows:summary}, ...sheets]), name + ".xlsx");
+    notify("Excel file created.");
+    return true;
+  }
+  printHtml(groups.map((g, n) => '<section'+(n ? ' style="break-before:page"' : "")+'><h1>'+e(g.owner)+'</h1><p class="muted">'+e(label || "All")+' · Exported '+formatDate(stamp)+'</p><table><thead><tr>'+head.map(h => '<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+
+    g.parts.map(part => part.items.map(i => '<tr><td>'+e(i.p.code)+'</td><td>'+e(i.p.name)+'</td><td>'+e(part.group)+'</td><td>'+e(i.task.name)+'</td><td class="num">'+hours(i.final)+'</td>'+(withCost ? '<td class="num">'+money(taskPrice(i.task))+'</td><td class="num">'+money(i.cost)+'</td><td>'+(i.paid ? "Paid" : "Unpaid")+'</td>' : "")+'</tr>').join("")+
+      '<tr class="sum"><td colspan="4">Subtotal · '+e(part.p.code+" · "+part.group)+'</td><td class="num">'+hours(part.final)+'</td>'+(withCost ? '<td></td><td class="num">'+money(part.cost)+'</td><td>'+(part.unpaid ? "Unpaid "+money(part.unpaid) : "Paid")+'</td>' : "")+'</tr>').join("")+
+    '<tr class="sum"><td colspan="4">Total</td><td class="num">'+hours(g.final)+'</td>'+(withCost ? '<td></td><td class="num">'+money(g.cost)+'</td><td>Unpaid '+money(g.unpaid)+'</td>' : "")+'</tr></tbody></table></section>').join(""));
   return true;
 }
 // Print a block of HTML through the browser's "Save as PDF".
