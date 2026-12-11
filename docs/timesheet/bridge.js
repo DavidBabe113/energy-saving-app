@@ -27,7 +27,7 @@
         const part = parts.get(k) || { group, owner, cost: 0 };
         part.cost += cost; unpaid += cost; parts.set(k, part);
       }
-      return { id: p.id, name: p.name, code: p.code, type: typeLabel(p.type) + (p.rating ? ' · ' + p.rating : ''), team: p.team || 'GreenViet', deadline: p.deadline || '', done: s.done, count: s.count, late: s.late, hours: s.total / 100, finalHours: money.final / 100, cost: money.cost, unpaid, parts: [...parts.values()], payLabel: paidLabel(p), versions: [...new Set(p.tasks.map(t => t.group || ''))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(group => {
+      return { id: p.id, closed: p.closed || '', name: p.name, code: p.code, type: typeLabel(p.type) + (p.rating ? ' · ' + p.rating : ''), team: p.team || 'GreenViet', deadline: p.deadline || '', done: s.done, count: s.count, late: s.late, hours: s.total / 100, finalHours: money.final / 100, cost: money.cost, unpaid, parts: [...parts.values()], payLabel: paidLabel(p), versions: [...new Set(p.tasks.map(t => t.group || ''))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(group => {
         const list = p.tasks.filter(t => (t.group || '') === group);
         return { group, cost: list.reduce((n, t) => n + costOf(finalCents(loggedCents(s.logs, t), t), t), 0), paid: list.every(t => taskPaid(p, t)) };
       }), paid: paidLabel(p) === 'Paid', paidDate: p.paidDate || '' };
@@ -36,19 +36,20 @@
       const id = newId();
       const ok = save(data => {
         const project = { id, code, name, type: TYPES.includes(type) ? type : 'Khác', rating: type === 'LEED BD+C' && RATINGS.includes(rating) ? rating : '', team: team || 'GreenViet', deadline: '', priority: '', tasks: [] };
-        project.tasks = templateItems(templateKey(project.type, project.team)).map(newTask);
+        project.tasks = templateItems(templateKey(project.type, project.team)).map(item => newTask(item, project.team));
         data.projects.push(project);
       });
       if (ok) done();
       return ok ? id : null;
     },
     // đánh dấu đã thanh toán (ngày hôm nay) hoặc bỏ đánh dấu
-    setPaid: (id, paid, group) => save(data => {
+    setPaid: (id, paid, group, owner) => save(data => {
       const p = data.projects.find(x => x.id === id);
-      p.tasks.forEach(t => { t.paid ??= p.paid; if (group === undefined || (t.group || '') === group) t.paid = paid ? 'paid' : ''; });
+      p.tasks.forEach(t => { t.paid ??= p.paid; if ((group === undefined || (t.group || '') === group) && (owner === undefined || ((t.owner || '').trim() || 'No owner') === owner)) t.paid = paid ? 'paid' : ''; });
       p.paid = p.tasks.every(t => t.paid === 'paid') ? 'paid' : '';
       p.paidDate = p.paid ? today() : '';
     }) && done(),
+    setClosed: (id, closed) => save(data => { data.projects.find(p => p.id === id).closed = closed ? today() : ''; }) && done(),
     rename: (id, name) => save(data => { data.projects.find(p => p.id === id).name = name; }) && done(),
     // trả về chữ báo lý do nếu không xoá được
     remove(id) {

@@ -101,7 +101,7 @@ function scheduleFromTemplate(project, items, planStart) {
   let added = 0, dated = 0;
   const pairs = items.map(item => {
     let task = project.tasks.find(entry => sameTask(entry, item));
-    if (!task) { task = newTask(item); project.tasks.push(task); added++; }
+    if (!task) { task = newTask(item, project.team); project.tasks.push(task); added++; }
     task.group = task.group || item.group;
     return {item, task};
   });
@@ -510,8 +510,8 @@ function planDialogFromTemplate(project, opener) {
 }
 function saveTemplateDialog(project, opener) {
   const key = templateKey(project.type, project.team);
-  openDialog("Save as template", '<p>Make this project the master schedule. Replace the <strong>' + e(typeLabel(key)) + '</strong> template, or the template of every project type, with the ' + project.tasks.length + ' task(s) of this project: groups, durations, order and prices. Dates are not copied.</p>' +
-    '<div class="dialog-actions">' + button("Cancel", "cancel") + button("Replace this template only", "gantt-save-template-confirm", "", 'data-id="' + e(project.id) + '"') + button("Use for ALL project types", "gantt-save-template-confirm", "primary", 'data-id="' + e(project.id) + '" data-all="1"') + '</div>', opener);
+  openDialog("Save as template", '<p>Make this project the master schedule. Replace the <strong>' + e(typeLabel(key)) + '</strong> template, ' + (TYPES.includes(key) ? 'or the template of every GreenViet project type, ' : '') + 'with the ' + project.tasks.length + ' task(s) of this project: groups, durations, order and prices. Dates are not copied.</p>' +
+    '<div class="dialog-actions">' + button("Cancel", "cancel") + button("Replace this template only", "gantt-save-template-confirm", "", 'data-id="' + e(project.id) + '"') + (TYPES.includes(key) ? button("Use for ALL GreenViet types", "gantt-save-template-confirm", "primary", 'data-id="' + e(project.id) + '" data-all="1"') : "") + '</div>', opener);
 }
 
 // redraw when the phone is turned, so the Gantt table fits the new width

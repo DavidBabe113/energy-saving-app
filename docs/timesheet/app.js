@@ -15,6 +15,34 @@ const DEFAULT_TEMPLATES = {
 };
 const DEFAULT_PRICES = [];
 const DEFAULT_JOBS = ["GreenViet", "Outsource", "Personal"];
+const VERSION_PRICES = {Xref:100000, Model:100000, Prelim:130000, Final:130000, Daylight:80000};
+// Price list tách 3: Outsource (data.prices), GreenViet (data.gvPrices), Private (data.privatePrices)
+const DEFAULT_GV_PRICES = ["Design Coordinate", "Design Submission", "Modeling Energy", "Daylighting", "Commissioning", "Construction Coordinate", "Construction Submission", "Coordinate", "Preliminary Review Submission", "Standard Final Review"].map(name => name + " | 0");
+const DEFAULT_PRIVATE_PRICES = ["Off / break | 0"];
+const OUTSOURCE_ONLY = ["xref", "model", "prelim", "final", "final r1", "final r2", "daylight"];
+const priceListKey = team => !team || team === "GreenViet" ? "gvPrices" : team === "Personal" ? "privatePrices" : "prices";
+// chạy một lần trên dữ liệu cũ: tách bảng giá, bỏ việc Outsource khỏi GreenViet/Private, giá GV và Private = 0
+function splitPriceLists(data) {
+  if (data.gvPrices !== undefined) return;
+  data.gvPrices = [...DEFAULT_GV_PRICES];
+  data.privatePrices = [...DEFAULT_PRIVATE_PRICES];
+  const listed = new Set(data.prices.map(line => line.split("|")[0].trim().toLowerCase()));
+  for (const [name, price] of Object.entries(VERSION_PRICES)) if (!listed.has(name.toLowerCase())) data.prices.push(name + " | " + price);
+  const leed = new Set(["Design Coordinate", "Design Submission", "Modeling Energy", "Daylighting", "Commissioning", "Construction Coordinate", "Construction Submission"].map(name => name.toLowerCase()));
+  const nameOf = line => line.split("|")[0].split(">").pop().trim().toLowerCase();
+  for (const [key, lines] of Object.entries(data.templates ?? {})) {
+    if (!TYPES.includes(key) && key !== "Personal") continue;
+    data.templates[key] = lines.filter(line => !OUTSOURCE_ONLY.includes(nameOf(line)) && !(key === "Personal" && leed.has(nameOf(line))));
+  }
+  const used = JSON.stringify([data.weeks, data.history]);
+  for (const project of data.projects) {
+    if (!["", "GreenViet", "Personal"].includes(project.team ?? "")) continue;
+    const gone = new Set(project.tasks.filter(task => !task.group && OUTSOURCE_ONLY.includes(task.name.trim().toLowerCase()) &&
+      !task.docs?.length && task.charge == null && !used.includes(JSON.stringify(task.id))).map(task => task.id));
+    project.tasks = project.tasks.filter(task => !gone.has(task.id));
+    for (const task of project.tasks) { task.price = 0; if (task.after) task.after = task.after.filter(id => !gone.has(id)); }
+  }
+}
 const TEAMS = [...DEFAULT_JOBS];                       // job types; the list can grow in Settings and is kept in sync in place
 const teamLabel = team => team === "Personal" ? "Private" : team;
 const JOB_COLORS = ["#257de0","#f47230","#12a594","#8b5cd6","#e5484d","#d99a00","#d6409f","#2b8fe0"];
@@ -48,7 +76,7 @@ function initialState() {
       id: code, code, name, type,
       tasks: lines.map(parseTaskLine).map(({name, group}, i) => ({id: code + "-" + (i + 1), name, group, status: "", due: "", owner: "", multiplier: 1}))
     })),
-    jobTypes: [...DEFAULT_JOBS], weeks: {}, recent: [], favorites: [], history: [], plans: [], prices: structuredClone(DEFAULT_PRICES), templates: structuredClone(DEFAULT_TEMPLATES)
+    jobTypes: [...DEFAULT_JOBS], weeks: {}, recent: [], favorites: [], history: [], plans: [], prices: structuredClone(DEFAULT_PRICES), gvPrices: [...DEFAULT_GV_PRICES], privatePrices: [...DEFAULT_PRIVATE_PRICES], templates: structuredClone(DEFAULT_TEMPLATES)
   };
 }
 
@@ -176,6 +204,11 @@ function validateState(data) {
     data.templates[type] ??= [];
     if (!Array.isArray(data.templates[type]) || !data.templates[type].every(name => str(name) && name.trim())) fail();
   }
+  splitPriceLists(data);
+  for (const key of ["gvPrices", "privatePrices"]) {
+    data[key] ??= [];
+    if (!Array.isArray(data[key]) || !data[key].every(line => str(line) && line.trim())) fail();
+  }
   if (!data.history.every(item => item && str(item.id) && str(item.at) && !Number.isNaN(Date.parse(item.at)) &&
       validDate(item.week) && ["regular","ot"].includes(item.kind) && str(item.rowId) && str(item.taskName) &&
       ["added","changed","removed","restored"].includes(item.action))) fail();
@@ -186,7 +219,8 @@ function validateState(data) {
         !TYPES.includes(project.type) || !Array.isArray(project.tasks) || projectIds.has(project.id)) fail();
     project.team ??= "";
     if (!["", ...TEAMS].includes(project.team)) fail();
-    project.deadline ??= ""; project.priority ??= ""; project.paid ??= ""; project.paidDate ??= ""; project.rating ??= "";
+    project.deadline ??= ""; project.priority ??= ""; project.paid ??= ""; project.paidDate ??= ""; project.rating ??= ""; project.closed ??= "";
+    if (!(project.closed === "" || validDate(project.closed))) fail();
     if (!(project.deadline === "" || validDate(project.deadline)) || !["", ...PRIORITIES].includes(project.priority) || !["", ...RATINGS].includes(project.rating) || !["", "paid"].includes(project.paid) || !(project.paidDate === "" || validDate(project.paidDate))) fail();
     projectIds.add(project.id);
     if (project.team === "Outsource") for (const task of project.tasks) {
@@ -412,11 +446,12 @@ function describeChange(item) {
   });
   return parts.join(", ") || "No change";
 }
+const PRICE_TABLES = [["gvPrices", "GreenViet"], ["prices", "Outsource"], ["privatePrices", "Private"]];
 function settingsHtml() {
   return '<header class="page-head"><div><h1>Settings</h1><p class="subtitle">Price list, task templates, backup and save history.</p></div></header>'+
     '<section class="panel summary-panel" style="max-width:820px"><div class="section-head"><h2>Price list (VND per hour)</h2></div>'+
     '<p class="muted">A new task gets its price from this list by name (\"Final\" also matches Final R1 and Final R2). Type the name and the price per hour.</p>'+
-    '<form id="prices-form" class="dialog-body" style="padding:0"><label class="field">Price list<textarea name="prices" rows="'+Math.max(5,state.prices.length+1)+'" spellcheck="false">'+e(state.prices.join("\n"))+'</textarea></label>'+
+    '<form id="prices-form" class="dialog-body" style="padding:0">'+PRICE_TABLES.map(([key, title]) => '<h3>'+title+'</h3><textarea name="'+key+'" aria-label="'+title+' price list" rows="'+Math.max(5,state[key].length+1)+'" spellcheck="false">'+e(state[key].join("\n"))+'</textarea>').join("")+
     '<div class="actions"><button class="btn primary" type="submit">Save price list</button>'+button("Apply to tasks without a price","apply-prices")+'</div></form></section>'+
     '<section class="panel summary-panel" style="max-width:920px"><div class="section-head"><h2>Job types &amp; default tasks</h2></div>'+
     '<p class="muted">One row per job type (GreenViet has one per service). Open a row to edit the tasks every new project of that kind starts with. An empty price uses the Price list.</p>'+
@@ -454,17 +489,20 @@ function tableEditor(area, columns, toCells, fromCells) {
 }
 function enhanceSettings() {
   const digits = value => String(value).replace(/\D/g, "");
-  const prices = document.querySelector('#prices-form textarea[name=prices]');
-  const priceList = new Map(state.prices.map(line => { const item = parseTaskLine(line); return [normalized(item.name), item.price]; }));
-  // every default task also gets a line in the price list, ready for its price
-  if (prices) {
-    const known = new Set(priceList.keys());
-    for (const line of Object.values(state.templates).flat()) { const name = parseTaskLine(line).name; if (name && !known.has(normalized(name))) { known.add(normalized(name)); prices.value += "\n" + name; } }
-  }
+  const priceList = new Map(PRICE_TABLES.flatMap(([key]) => state[key]).map(line => { const item = parseTaskLine(line); return [normalized(item.name), item.price]; }));
   document.querySelectorAll("details.job-row").forEach(row => row.addEventListener("toggle", () => { if (row.open) openJobRows.add(row.dataset.key); else openJobRows.delete(row.dataset.key); }));
-  if (prices) tableEditor(prices, [{h:"Task name", ph:"e.g. Modeling Energy"}, {h:"Price (VND / hour)", num:true, cls:"num"}],
-    line => { const item = parseTaskLine(line); return [item.name, item.price || ""]; },
-    cells => cells[0].trim() && Number(digits(cells[1])) ? cells[0].trim() + " | " + digits(cells[1]) : "");
+  // every default task also gets a line in the price list of its own group, ready for its price
+  const templatesOf = {gvPrices:TYPES, prices:["Outsource"], privatePrices:["Personal"]};
+  for (const [key] of PRICE_TABLES) {
+    const area = document.querySelector('#prices-form textarea[name='+key+']');
+    if (!area) continue;
+    const known = new Set(state[key].map(line => normalized(parseTaskLine(line).name)));
+    for (const line of templatesOf[key].flatMap(type => state.templates[type] ?? [])) { const name = parseTaskLine(line).name; if (name && !known.has(normalized(name))) { known.add(normalized(name)); area.value += "\n" + name; } }
+    tableEditor(area, [{h:"Task name", ph:"e.g. Modeling Energy"}, {h:"Price (VND / hour)", num:true, cls:"num"}],
+      line => { const item = parseTaskLine(line); return [item.name, item.price || (key === "prices" ? "" : 0)]; },
+      cells => cells[0].trim() && (key !== "prices" || Number(digits(cells[1]))) ? cells[0].trim() + " | " + (digits(cells[1]) || 0) : "");
+    area.dispatchEvent(new Event("input"));
+  }
   document.querySelectorAll('#templates-form textarea').forEach(area => tableEditor(area,
     [{h:"Group", ph:"optional"}, {h:"Task", ph:"task name"}, {h:"Price / h", ph:cells => priceList.get(normalized(cells[1] || "")) || "", num:true, cls:"num"}, {h:"Days", num:true, cls:"num"}, {h:"After (task names)", ph:"Task A, Task B"}],
     line => { const item = parseTaskLine(line); return [item.group, item.name, item.price || "", item.days || "", item.after.join(", ")]; },
@@ -582,7 +620,7 @@ function projectTableRows() {
   return filtered.length ? filtered.map(row).join("") : '<tr><td colspan="8" class="empty">No projects found.</td></tr>';
 }
 // projects without a team count as GreenViet
-const teamProjects = () => state.projects.filter(project => !projectFilter.team || (project.team || "GreenViet") === projectFilter.team);
+const teamProjects = () => state.projects.filter(project => !project.closed && (!projectFilter.team || (project.team || "GreenViet") === projectFilter.team));
 function projectsHtml() {
   const project = null;
   const stats = teamProjects().map(projectStats);
@@ -667,7 +705,6 @@ function versionRow(project, logs, group) {
     (project.team === "Outsource" ? badge(paid ? "Paid" : "Unpaid", paid ? "green" : "amber") : "")+'</th></tr>';
 }
 // đợt cập nhật mới (v2, v3…): tích loại việc, app tạo task chưa thu cho đợt đó
-const VERSION_PRICES = {Xref:100000, Model:100000, Prelim:130000, Final:130000, Daylight:80000};
 // Revision (Rev01, Rev02…) của dự án Outsource: tự gõ số trong khung tạo/sửa task
 const isRevision = group => /^Rev\d+$/.test(group || "");
 // "3", "03", "rev 3", "v3" → "Rev03"; chữ khác giữ nguyên như đã gõ
@@ -1383,8 +1420,9 @@ function commitImport(fields) {
   let created = 0, merged = 0, addedTasks = 0;
   if (save(data => {
     result.projects.forEach((entry, i) => {
-      const make = task => ({id:newId(), name:task.name, status:task.status, due:task.due, start:task.start, owner:task.owner, multiplier:task.multiplier, price:priceFor(task.name)});
       const old = data.projects.find(project => normalized(project.name) === normalized(entry.name));
+      const team = old ? old.team : entry.team;
+      const make = task => ({id:newId(), name:task.name, status:task.status, due:task.due, start:task.start, owner:task.owner, multiplier:task.multiplier, price:priceFor(task.name, team)});
       if (old) {
         const have = new Set(old.tasks.map(task => normalized(task.name)));
         for (const task of entry.tasks) if (!have.has(normalized(task.name))) { old.tasks.push(make(task)); addedTasks++; }
@@ -1465,7 +1503,7 @@ function planDialog(date, opener) {
     (list.length ? list.map(item => '<div class="plan-row"><span class="cal-chip '+item.tone+'">'+e(item.text)+'</span><span class="muted">'+e(item.project ? item.project.code+" · "+item.project.name : "")+(item.plan?.note ? " — "+e(item.plan.note) : "")+'</span>'+
       (item.kind === "plan" ? button("Remove","plan-remove","text danger",'data-id="'+e(item.plan.id)+'" data-date="'+date+'"') : "")+'</div>').join("") : '<p class="muted">Nothing planned yet for this day.</p>')+'</div>'+
     '<form id="plan-form" class="dialog-body" data-date="'+date+'" style="padding:0"><label class="field">Plan to work on<select name="task" required><option value="">Choose a task</option>'+
-    state.projects.filter(project => project.tasks.length).map(project => '<optgroup label="'+e(project.code+" · "+project.name)+'">'+project.tasks.map(task => '<option value="'+e(task.id)+'">'+e(task.name)+'</option>').join("")+'</optgroup>').join("")+'</select></label>'+
+    state.projects.filter(project => !project.closed && project.tasks.length).map(project => '<optgroup label="'+e(project.code+" · "+project.name)+'">'+project.tasks.map(task => '<option value="'+e(task.id)+'">'+e(task.name)+'</option>').join("")+'</optgroup>').join("")+'</select></label>'+
     field("Planned hours (optional)","hours","",'inputmode="decimal" placeholder="e.g. 4"')+field("Note (optional)","note","",'maxlength="200"')+
     '<div class="dialog-actions"><button class="btn primary" type="submit">Add plan</button></div></form>',opener);
 }
@@ -1627,11 +1665,12 @@ function parseTaskLine(line) {
   return {name:path.pop() ?? "", group:path.join(" > "), price:Number.isFinite(value) && value > 0 ? value : 0,
     days:count > 0 && count <= 999 ? count : 0, after:after.replace(/^\s*after\s*:/i, "").split(",").map(part => part.trim()).filter(Boolean)};
 }
-function priceFor(name, prices = state.prices) {
+function priceFor(name, team, data = state) {
+  const prices = data[priceListKey(team)] ?? [];
   const key = normalized(name), list = prices.map(parseTaskLine).filter(item => item.name && item.price);
   return (list.find(item => normalized(item.name) === key) || list.find(item => key.startsWith(normalized(item.name))))?.price ?? 0;
 }
-const newTask = ({name, price = 0, group = ""}) => ({id:newId(), name, group, progress:0, after:[], status:"", start:"", due:"", owner:"", multiplier:1, price: price || priceFor(name)});
+const newTask = ({name, price = 0, group = ""}, team) => ({id:newId(), name, group, progress:0, after:[], status:"", start:"", due:"", owner:"", multiplier:1, price: price || priceFor(name, team)});
 function parseTaskList(text) {
   const seen = new Set();
   return String(text || "").split(/\r?\n/).map(parseTaskLine).filter(item => { const key = normalized(item.group+">"+item.name); return item.name && !seen.has(key) && seen.add(key); });
@@ -1660,7 +1699,7 @@ function applyTemplate() {
     if (!project) throw new Error("Project not found.");
     for (const item of templateItems(templateKey(project.type, project.team))) {
       if (project.tasks.some(task => sameTask(task, item))) continue;
-      project.tasks.push(newTask(item));
+      project.tasks.push(newTask(item, project.team));
       added++;
     }
   })) {
@@ -1838,7 +1877,7 @@ document.addEventListener("click", event => {
     case "gantt-plan": planDialogFromTemplate(state.projects.find(item => item.id === projectId), control); break;
     case "gantt-save-template": saveTemplateDialog(state.projects.find(item => item.id === projectId), control); break;
     case "gantt-save-template-confirm":
-      if (save(data => { const project = data.projects.find(item => item.id === id); if (!project?.tasks.length) throw new Error("This project has no tasks."); const lines = templateFromProject(project); for (const key of control.dataset.all ? [...TYPES, "Outsource", "Personal"] : [templateKey(project.type, project.team)]) data.templates[key] = [...lines]; })) { modal.close(); flashSaved("Template saved"); }
+      if (save(data => { const project = data.projects.find(item => item.id === id); if (!project?.tasks.length) throw new Error("This project has no tasks."); const lines = templateFromProject(project); for (const key of control.dataset.all ? TYPES : [templateKey(project.type, project.team)]) data.templates[key] = [...lines]; })) { modal.close(); flashSaved("Template saved"); }
       break;
     case "summary-xlsx": case "summary-pdf":
       exportSummary(action === "summary-xlsx" ? "xlsx" : "pdf");
@@ -1860,7 +1899,7 @@ document.addEventListener("click", event => {
     }
     case "apply-prices": {
       let n = 0;
-      if (save(data => { for (const task of data.projects.flatMap(project => project.tasks)) if (!task.price) { const value = priceFor(task.name, data.prices); if (value) { task.price = value; n++; } } })) {
+      if (save(data => { for (const project of data.projects) for (const task of project.tasks) if (!task.price) { const value = priceFor(task.name, project.team, data); if (value) { task.price = value; n++; } } })) {
         render(); notify(n ? "Price added to "+n+" task(s)." : "No task without a price matched the list.");
       }
       break;
@@ -2019,8 +2058,7 @@ document.addEventListener("submit", event => {
   if (form.id==="gantt-form") { saveGanttForm(form.dataset.id, fields); return; }
   if (form.id==="import-form") { commitImport(fields); return; }
   if (form.id==="prices-form") {
-    const items = parseTaskList(fields.get("prices")).filter(item => item.price);
-    if (save(data => { data.prices = items.map(item => item.name+" | "+item.price); })) { flashSaved(); render(); }
+    if (save(data => { for (const [key] of PRICE_TABLES) data[key] = parseTaskList(fields.get(key)).filter(item => key !== "prices" || item.price).map(item => item.name+" | "+item.price); })) { flashSaved(); render(); }
     return;
   }
   if (form.id==="plan-form") {
@@ -2069,7 +2107,7 @@ document.addEventListener("submit", event => {
     details.paidDate = details.paid ? String(fields.get("paidDate") || today()) : "";
     const editing = form.dataset.id;
     const parsed = editing ? [] : parseTaskList(taskLines(templateKey(details.type, details.team)));
-    const project = {id:newId(), ...details, tasks:parsed.map(newTask)};
+    const project = {id:newId(), ...details, tasks:parsed.map(item => newTask(item, details.team))};
     if (save(data => {
       if (data.projects.some(item => item.id !== editing && normalized(item.code)===normalized(code))) throw new Error("Project code already exists.");
       if (editing) {
@@ -2096,7 +2134,7 @@ document.addEventListener("submit", event => {
   // không còn ô Progress: giữ số cũ, chọn Done thì tự thành 100
   const progress = fields.get("status") === "Hoàn thành" ? 100 : state.projects.find(item => item.id === projectId)?.tasks.find(item => item.id === id)?.progress ?? 0;
   const group = String(fields.get("group") || "").split(">").map(part => part.trim()).filter(Boolean).join(" > ");
-  const task = {id, name, budget, group, progress, after:[], owner:fields.get("owner").trim(), due:fields.get("due"), status:fields.get("status"), multiplier, price:price || priceFor(name), start:fields.get("start")};
+  const task = {id, name, budget, group, progress, after:[], owner:fields.get("owner").trim(), due:fields.get("due"), status:fields.get("status"), multiplier, price:price || priceFor(name, state.projects.find(item => item.id === projectId)?.team), start:fields.get("start")};
   if (save(data => {
     const project = data.projects.find(item=>item.id===projectId);
     if (!project) throw new Error("No projects found.");
@@ -2110,7 +2148,7 @@ document.addEventListener("submit", event => {
         if (!project.tasks.some(item => isRevision(item.group))) for (const item of project.tasks) if (!item.group && item.id !== id) { item.group = "Rev01"; item.name += " · Rev01"; }
         task.name = base + " · " + task.group;
       } else if (!task.group) task.name = base;
-      if (!price) task.price = VERSION_PRICES[base] || priceFor(base);
+      if (!price) task.price = priceFor(base, project.team) || VERSION_PRICES[base] || 0;
       if (index<0) { for (const item of project.tasks) item.paid ??= project.paid; task.paid = ""; project.paid = ""; project.paidDate = ""; }
     }
     if (index>=0 && project.tasks[index].charge != null) {

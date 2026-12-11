@@ -11,6 +11,7 @@ const Hub = (() => {
   let rows = [], shownRows = [], run = 0, tool, team = 'GreenViet', teams = [];
   const noOm = { reports: [], scorecards: [] };
   const teamOf = r => r.ts?.team || 'GreenViet';
+  let library = false;   // đang xem thư viện dự án đã đóng
   const unpaid = () => rows.filter(r => teamOf(r) === 'Outsource' && r.ts && !r.ts.paid);
   // gom các khoản chưa thu theo owner, mỗi đợt của dự án một dòng
   const byOwner = list => {
@@ -61,7 +62,8 @@ const Hub = (() => {
 
   function draw() {
     const search = key($('#hubSearch').value);
-    const shown = rows.filter(r => (team === 'All' || teamOf(r) === team) && key(`${r.name} ${r.ts?.code || ''} ${r.ts?.type || ''} ${r.energy[0]?.type || ''}`).includes(search));
+    $('#hubTeam').hidden = library;
+    const shown = rows.filter(r => (library ? !!r.ts?.closed : !r.ts?.closed && (team === 'All' || teamOf(r) === team)) && key(`${r.name} ${r.ts?.code || ''} ${r.ts?.type || ''} ${r.energy[0]?.type || ''}`).includes(search));
     shownRows = shown;
     // chỉ hiện Scorecard khi có dự án LEED BD+C, LEED O&M khi có dự án LEED O+M
     const isBdc = r => /BD\+C/.test(typeOf(r)), isOm = r => /O\+M/.test(typeOf(r));
@@ -75,13 +77,16 @@ const Hub = (() => {
       + card('Overdue tasks', total(r => r.ts?.late), 'late')
       + card('With energy calculation', shown.filter(r => r.energy.length).length, 'energy')
       + (anyBdc ? card('With scorecard', shown.filter(r => isBdc(r) && r.sc).length, 'sc') : '');
+    const closedCount = rows.filter(r => r.ts?.closed).length;
+    $('#hubLib').textContent = library ? '← Project list' : 'Library' + (closedCount ? ` (${closedCount})` : '');
+    $('#hubLib').setAttribute('aria-pressed', library);
     const open = unpaid().length;
     $('#hubPay').hidden = team !== 'Outsource';
     $('#hubPay').textContent = 'Payment status' + (open ? ` (${open} unpaid)` : '');
     const body = shown.map(r => {
       const t = r.ts, e = r.energy[0];
       const i = rows.indexOf(r);
-      return `<tr data-i="${i}"${{ ok: ' class="done"', doing: ' class="doing"', bad: ' class="late"' }[statusOf(t)[1]] || ''}><td><b>${esc(t?.code || '-')}</b></td><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.type ? t.type + (t.type === 'LEED BD+C' ? ' · ?' : '') : e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${statusOf(t)[0]}</span></td>`
+      return `<tr data-i="${i}"${{ ok: ' class="done"', doing: ' class="doing"', bad: ' class="late"' }[statusOf(t)[1]] || ''}><td><b>${esc(t?.code || '-')}</b></td><td class="name"><b>${esc(r.name || '(untitled)')}</b></td><td>${esc(t?.type ? t.type + (t.type === 'LEED BD+C' ? ' · ?' : '') : e?.type || '-')}</td><td><span class="st ${statusOf(t)[1]}">${t?.closed ? 'Closed ' + dmy(t.closed) : statusOf(t)[0]}</span></td>`
         + `<td class="n">${t ? `${t.done} / ${t.count}` : '-'}</td><td class="n">${t ? num(t.finalHours, 2) + ' h' : '-'}</td><td>${dmy(t?.deadline)}</td>` + (team === 'Outsource' ? `<td class="n"><b>${t ? num(t.cost, 0) + ' ₫' : '-'}</b></td><td>${t ? `<button type="button" class="st ${t.paid ? 'ok' : 'doing'}" data-pay-detail="${i}" title="Which part is paid">${t.payLabel}${t.paid && t.paidDate ? ' ' + dmy(t.paidDate) : ''}</button>` : '-'}</td>` : '')
         + `<td>${e ? esc(e.revision) + (e.base ? ` · ${num(e.saving * 100)}%` : '') + (e.points && e.points !== '-' ? ` · ${esc(e.points)} pts` : '') + (r.energy.length > 1 ? ` <small>+${r.energy.length - 1} older</small>` : '') : '-'}</td>`
         + (anyBdc ? `<td>${isBdc(r) ? (r.sc ? `<span title="${esc(r.sc.level)}">${esc(r.sc.points)} pts</span>` : '0 pts') : '-'}</td>` : '')
@@ -90,7 +95,7 @@ const Hub = (() => {
     }).join('');
     $('#hubTable').innerHTML = shown.length
       ? '<table><thead><tr><th>Code</th><th>Project</th><th>Service</th><th>Status</th><th>Tasks done</th><th>Final hours</th><th>Deadline</th>' + (team === 'Outsource' ? '<th>Cost</th><th>Payment</th>' : '') + '<th>Energy</th>' + (anyBdc ? '<th>Scorecard</th>' : '') + (anyOm ? '<th>LEED O&amp;M</th>' : '') + '<th></th></tr></thead><tbody>' + body + '</tbody></table>'
-      : `<p class="empty">${rows.length ? 'No project found.' : 'No project yet. Click + to add one.'}</p>`;
+      : `<p class="empty">${library ? 'No closed project yet.' : rows.length ? 'No project found.' : 'No project yet. Click + to add one.'}</p>`;
   }
 
   const message = text => { $('#hubNote').textContent = text; $('#hubNote').hidden = !text; };
@@ -169,6 +174,7 @@ const Hub = (() => {
       dlg.querySelector('[data-act=energy]').hidden = /O\+M/.test(typeOf(r));
       dlg.querySelector('[data-act=om]').hidden = !/O\+M/.test(typeOf(r));
       dlg.querySelector('[data-act=sc]').hidden = !/BD\+C/.test(typeOf(r));
+      dlg.querySelector('[data-act=close]').textContent = r.ts?.closed ? 'Reopen project' : 'Close project';
       dlg.dataset.row = String(rows.indexOf(r));
       dlg.showModal();
     } else if (what === 'om' || what === 'sc') {
@@ -177,6 +183,20 @@ const Hub = (() => {
       if (what === 'om') await au.openReport(r.om?.id || await au.addReport(name));
       else await au.openScorecard(r.sc?.id || await au.addScorecard(name, (r.ts?.type || '').split(' · ')[1]));
       refresh();
+    } else if (what === 'close') {
+      const reopen = !!r.ts?.closed;
+      if (!reopen) {
+        const left = r.ts ? r.ts.count - r.ts.done : 0;
+        const warn = [left > 0 && `${left} task(s) are not done`, r.ts?.team === 'Outsource' && r.ts.unpaid > 0 && `${num(r.ts.unpaid, 0)} ₫ is not paid yet`].filter(Boolean).join(' and ');
+        if (!confirm(`Close "${name}"?${warn ? ' Note: ' + warn + '.' : ''} It moves to the Library and can be reopened.`)) return;
+      }
+      const ts = await tool('timesheet');
+      const id = r.ts?.id || ts.add({ name, code: nextCode(), type: '', team: 'GreenViet' });
+      if (!id) return;
+      ts.setClosed(id, !reopen);
+      if (!reopen && key(r.name) === current) { current = ''; window.gvProject?.(null); }
+      await refresh();
+      message(reopen ? `"${name}" is back in the project list.` : `"${name}" moved to the Library.`);
     } else if (what === 'rename') {
       const next = (prompt('Project name', r.name) || '').trim().replace(/\s+/g, ' ').slice(0, 140);
       if (!next || next === r.name) return;
@@ -207,6 +227,7 @@ const Hub = (() => {
 
     const fail = err => message(err.message);
     $('#hubSearch').addEventListener('input', draw);
+    $('#hubLib').addEventListener('click', () => { library = !library; message(''); draw(); });
     const exportList = async format => {
       const ids = shownRows.map(r => r.ts?.id).filter(Boolean);
       if (!ids.length) { message('No project to export.'); return; }
@@ -221,8 +242,8 @@ const Hub = (() => {
     const openPay = owner => {
       const groups = byOwner(unpaid());
       $('#payList').innerHTML = groups.length
-        ? groups.map(g => `<details${!owner || g.name === owner ? ' open' : ''}><summary>${esc(g.name)} · ${g.items.length} project(s) · <b>${num(g.total, 0)} ₫</b></summary>`
-          + g.items.map(({ r, group, cost }) => `<label><input type="checkbox" value="${esc(r.ts.id + '|' + group)}"> ${esc(r.ts.code || '')} ${esc(r.name || '(untitled)')}${group ? ' · ' + esc(group) : ''}<small>${num(cost, 0)} ₫</small></label>`).join('') + '</details>').join('')
+        ? groups.map(g => `<details${!owner || g.name === owner ? ' open' : ''}><summary>${esc(g.name)} · ${g.items.length} project(s) · <b>${num(g.total, 0)} ₫</b></summary><label class="own-all"><input type="checkbox" data-owner-all> Select all · ${esc(g.name)}</label>`
+          + g.items.map(({ r, group, cost }) => `<label><input type="checkbox" value="${esc(JSON.stringify([r.ts.id, group, g.name]))}"> ${esc(r.ts.code || '')} ${esc(r.name || '(untitled)')}${group ? ' · ' + esc(group) : ''}<small>${num(cost, 0)} ₫</small></label>`).join('') + '</details>').join('')
         : '<p class="empty">Every Outsource project is paid.</p>';
       $('#payAll').checked = false;
       $('#payAll').disabled = $('#payGo').disabled = !groups.length;
@@ -274,11 +295,19 @@ const Hub = (() => {
       if (r) act(r, 'timesheet', show).catch(fail);
     });
     $('#payAll').addEventListener('change', event => $('#payList').querySelectorAll('input').forEach(box => { box.checked = event.target.checked; }));
+    // tick "Select all" của một owner thì tick hết khoản của người đó; hai ô Select all tự cập nhật theo các ô con
+    $('#payList').addEventListener('change', event => {
+      const group = event.target.closest('details');
+      const boxes = [...group.querySelectorAll('input:not([data-owner-all])')];
+      if (event.target.matches('[data-owner-all]')) boxes.forEach(box => { box.checked = event.target.checked; });
+      group.querySelector('[data-owner-all]').checked = boxes.every(box => box.checked);
+      $('#payAll').checked = [...$('#payList').querySelectorAll('input:not([data-owner-all])')].every(box => box.checked);
+    });
     $('#payDialog form').addEventListener('submit', async event => {
       if (event.submitter?.value !== 'ok') return;
-      const ids = [...new Set([...$('#payList').querySelectorAll('input:checked')].map(box => box.value))];
+      const ids = [...new Set([...$('#payList').querySelectorAll('input:checked:not([data-owner-all])')].map(box => box.value))];
       const ts = await tool('timesheet');
-      ids.forEach(value => { const [id, group] = value.split('|'); ts.setPaid(id, true, group); });
+      ids.forEach(value => { const [id, group, owner] = JSON.parse(value); ts.setPaid(id, true, group, owner); });
       if (ids.length) message(`${ids.length} item(s) marked as paid.`);
       await refresh();
     });
