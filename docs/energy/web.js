@@ -25,7 +25,18 @@ window.WEB = true;
 
   const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-  function download(blob, name) {
+  // Hỏi nơi lưu; trả về tên đã lưu, '' nếu bấm Cancel
+  async function download(blob, name) {
+    if (window.showSaveFilePicker) try {
+      const handle = await window.showSaveFilePicker({ suggestedName: name });
+      const writer = await handle.createWritable();
+      await writer.write(blob);
+      await writer.close();
+      return handle.name;
+    } catch (error) {
+      if (error.name === 'AbortError') return '';
+      if (error.name !== 'SecurityError' && error.name !== 'NotAllowedError') throw error;
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
@@ -33,6 +44,7 @@ window.WEB = true;
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    return name;
   }
 
   function fileName(project) {
@@ -70,8 +82,9 @@ window.WEB = true;
       const template = await (await realFetch('template.xlsx')).arrayBuffer();
       const blob = await XlsxWeb.build(template, body.data, body.sheets);
       const name = fileName(body.data.general.project);
-      download(blob, name);
-      return reply({ file: name, name });
+      const saved = await download(blob, name);
+      if (!saved) return reply({ error: 'Export cancelled' }, 500);
+      return reply({ file: saved, name: saved });
     }
     return reply({ error: 'Not available on the web version' }, 500);
   }

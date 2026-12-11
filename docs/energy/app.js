@@ -600,10 +600,18 @@ function bindActions() {
   $('#btnCopy').addEventListener('click', () => duplicateProject(data));
   $('#btnDelete').addEventListener('click', () => deleteProject(currentId, data.general.project));
   window.addEventListener('pagehide', () => flush(true));
-  $('#btnSave').addEventListener('click', () => {
+  $('#btnSave').addEventListener('click', async () => {
+    const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+    const name = `${(data.general.project || 'Project').replace(/[\\/:*?"<>|]+/g, ' ')}_energy.json`;
+    if (window.showSaveFilePicker) try {
+      const writer = await (await window.showSaveFilePicker({ suggestedName: name })).createWritable();
+      await writer.write(blob);
+      await writer.close();
+      return;
+    } catch (error) { if (error.name === 'AbortError') return; }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
-    a.download = `${(data.general.project || 'Project').replace(/[\\/:*?"<>|]+/g, ' ')}_energy.json`;
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
     a.click();
     URL.revokeObjectURL(a.href);
   });

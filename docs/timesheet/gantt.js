@@ -294,7 +294,6 @@ function exportGantt(format) {
     for (const row of rows) out.push([row.no, "".padStart(row.level * 2, " ") + row.name, row.days || "", row.start ? formatDate(row.start) : "", row.end ? formatDate(row.end) : "", row.progress ?? 0,
       row.kind === "task" ? (row.task.after ?? []).map(id => numbers.get(id)).filter(Boolean).join(", ") : ""]);
     download(buildXlsx([{name:"Gantt", widths:[6,46,22,14,14,10,14], rows:out}]), "gantt-" + safeName(label) + "-" + today() + ".xlsx");
-    notify("Excel file created.");
     return true;
   }
   const root = document.documentElement, theme = root.dataset.theme, view = main.querySelector(".gx-view");

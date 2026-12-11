@@ -1156,7 +1156,6 @@ function exportProjectList(projects, format, withCost, label) {
       ...items.map(({p, s, final, cost}) => [p.code, p.name, typeLabel(p.type)+(p.rating?" · "+p.rating:""), p.team || "GreenViet", s.done+" / "+s.count, {v:s.total/100, s:2}, {v:final/100, s:2}].concat(withCost ? [{v:cost, s:0}, paidText(p), p.paidDate ? formatDate(p.paidDate) : ""] : [])),
       [B("Total"),"","","","", {f:"SUM(F"+first+":F"+last+")", v:sum(items.map(i=>i.s.total))/100, s:3}, {f:"SUM(G"+first+":G"+last+")", v:sum(items.map(i=>i.final))/100, s:3}].concat(withCost ? [{f:"SUM(H"+first+":H"+last+")", v:sum(items.map(i=>i.cost)), s:3}] : [])];
     download(buildXlsx([{name:"Projects", widths:[10,36,18,14,12,14,14,18,12,12], rows}, groupSheet(projects, withCost)]), name + ".xlsx");
-    notify("Excel file created.");
     return true;
   }
   let box = document.getElementById("print-report");
@@ -1237,7 +1236,6 @@ function exportByOwner(projects, format, withCost, label) {
         [B("Subtotal"), B(part.p.code), B(part.group), "", {v:part.final/100, s:3}].concat(withCost ? ["", {v:part.cost, s:3}, part.unpaid ? "Unpaid " + money(part.unpaid) : "Paid"] : [])]),
       [B("Total"),"","","", {v:g.final/100, s:3}].concat(withCost ? ["", {v:g.cost, s:3}, "Unpaid " + money(g.unpaid)] : [])]}));
     download(buildXlsx([{name:"Summary", widths:[24,14,16,16,16], rows:summary}, ...sheets]), name + ".xlsx");
-    notify("Excel file created.");
     return true;
   }
   printHtml(groups.map((g, n) => '<section'+(n ? ' style="break-before:page"' : "")+'><h1>'+e(g.owner)+'</h1><p class="muted">'+e(label || "All")+' · Exported '+formatDate(stamp)+'</p><table><thead><tr>'+head.map(h => '<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+
@@ -1290,7 +1288,6 @@ function exportSummary(format) {
       ["Hours by job type","Hours"].map(B), ...TEAMS.map(team => [teamLabel(team), {v:sum(stats.filter(item => (item.project.team || "GreenViet") === team).map(item => item.total))/100, s:2}]), [],
       ["Gantt: project","Task","Start","Due","Done %"].map(B), ...tasks.filter(item => item.task.start || item.task.due).map(item => [item.project.code + " · " + item.project.name, item.task.name, item.task.start ? formatDate(item.task.start) : "", item.task.due ? formatDate(item.task.due) : "", taskProgress(item.task)])];
     download(buildXlsx([{name:"Summary", widths:[40,30,14,14,12,12,12], rows}]), name + ".xlsx");
-    notify("Excel file created.");
     return true;
   }
   printLive();   // PDF = the page exactly as shown: Gantt chart, numbers, calendar, charts, schedule table
@@ -1305,7 +1302,6 @@ function exportHoursLog(format) {
   if (format === "xlsx") {
     const B = text => ({v:text, s:1});
     download(buildXlsx([{name:"Hours log", widths:[12,12,34,10,10,50], rows:[["Date","Project","Task","Type","Hours","Note"].map(B), ...logs.map(entry => { const row = line(entry); return [row[0], row[1], row[2], row[3], {v:row[4]/100, s:2}, row[5]]; })]}]), "hours-log-" + stamp + ".xlsx");
-    notify("Excel file created.");
     return true;
   }
   printHtml('<h1>Hours log</h1><p class="muted">Exported ' + formatDate(stamp) + '</p><table><thead><tr><th>Date</th><th>Project</th><th>Task</th><th>Type</th><th>Hours</th><th>Note</th></tr></thead><tbody>' +
@@ -1313,16 +1309,27 @@ function exportHoursLog(format) {
   return true;
 }
 const summaryScope = () => summaryTeam ? state.projects.filter(project => (project.team || "GreenViet") === summaryTeam) : state.projects;
-function download(blob, name) {
+// Hỏi nơi lưu (Chrome/Edge); trình duyệt không hỗ trợ thì tải về thư mục Downloads
+async function download(blob, name) {
+  if (window.showSaveFilePicker) try {
+    const handle = await window.showSaveFilePicker({suggestedName:name});
+    const writer = await handle.createWritable();
+    await writer.write(blob); await writer.close();
+    notify("Saved: " + handle.name);
+    return;
+  } catch (error) {
+    if (error.name === "AbortError") return;          // bấm Cancel
+    if (error.name !== "SecurityError" && error.name !== "NotAllowedError") { notify("Could not save the file: " + error.message, true); return; }
+  }
   const url = URL.createObjectURL(blob), link = document.createElement("a");
   link.href = url; link.download = name; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  notify("File saved to your Downloads folder.");
 }
 const safeName = text => text.replace(/[^\w\-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "export";
 function exportExcel(project, tasks, scope) {
   const label = scope === "task" && tasks[0] ? tasks[0].name : "all-tasks";
   download(workbookFor(project, tasks), "greenviet-" + safeName(project.code) + "-" + safeName(label) + "-" + today() + ".xlsx");
-  notify("Excel file created.");
 }
 function reportHtml(project, tasks) {
   const {logs, rows} = exportRows(project, tasks);
@@ -1729,13 +1736,7 @@ function backupDialog(opener) {
 function downloadBackup() {
   if (loadError) { notify("Stored data failed to load. Restore from a valid backup.",true); return; }
   const blob = new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "greenviet-timesheet-"+today()+".json";
-  link.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-  notify("Backup file created.");
+  download(blob, "greenviet-timesheet-"+today()+".json");
 }
 function toggleFavorite(id) {
   if (save(data => {
