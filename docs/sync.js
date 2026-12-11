@@ -9,6 +9,7 @@
   const SKIP = /^(sb-|gvsync)|theme|gkey|gmodel|gv-om-cur|gv-om-lang/;
   const META = 'gvsync.meta';
   let sb, user, busy = false;
+  const askPassword = location.hash === '#password';   // đọc ngay: khung chính đổi hash sau đó
 
   const style = document.createElement('style');
   style.textContent = `#gate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#000;color:#fff;font-family:system-ui,sans-serif}
@@ -36,7 +37,7 @@
   gate.innerHTML = `<form><h1>Project Management</h1><p id="gateHint">Sign in to open your projects. Your data syncs across devices.</p>
     <input id="gEmail" type="email" placeholder="Email" autocomplete="username" required>
     <input id="gPass" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password" required minlength="6">
-    <div class="msg" id="gMsg"></div><button id="gGo" type="submit">Sign in</button><button type="button" class="alt" id="gSwap">New here? Create account</button></form>`;
+    <div class="msg" id="gMsg"></div><button id="gGo" type="submit">Sign in</button><button type="button" class="alt" id="gSwap" hidden>New here? Create account</button></form>`;
   document.documentElement.appendChild(gate);
   let creating = false;
   const $ = id => document.getElementById(id);
@@ -106,10 +107,11 @@
       gear.id = 'gear'; gear.type = 'button'; gear.title = 'Settings'; gear.setAttribute('aria-label', 'Settings'); gear.textContent = '⚙';
       foot.appendChild(gear);
       panel = document.createElement('div'); panel.id = 'acct'; panel.hidden = true;
-      panel.innerHTML = '<h3>Settings</h3><div class="em" id="acctEmail"></div><div id="acctState"></div><button type="button" id="gTheme"></button><button type="button" id="gTs">Timesheet settings</button><button type="button" id="gLang"></button><button type="button" id="gOut">Sign out</button>';
+      panel.innerHTML = '<h3>Settings</h3><div class="em" id="acctEmail"></div><div id="acctState"></div><button type="button" id="gTheme"></button><button type="button" id="gTs">Timesheet settings</button><button type="button" id="gLang"></button><button type="button" id="gPw">Change password</button><button type="button" id="gOut">Sign out</button>';
       document.body.appendChild(panel);
       gear.onclick = ev => { ev.stopPropagation(); panel.hidden = !panel.hidden; };
       document.addEventListener('click', ev => { if (!panel.hidden && ev.target.id !== 'theme' && !panel.contains(ev.target)) panel.hidden = true; });
+      $('gPw').onclick = () => { panel.hidden = true; passwordBox(); };
       $('gOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
       const mode = () => { $('gTheme').textContent = (document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'); };
       mode();
@@ -192,10 +194,35 @@
     busy = false;
   }
 
+  // ô đổi mật khẩu: người dùng đang đăng nhập tự gõ mật khẩu mới
+  function passwordBox() {
+    const box = document.createElement('div');
+    box.id = 'gate';
+    box.innerHTML = `<form><h1>Đổi mật khẩu</h1><p>Tài khoản: <b></b></p>
+      <input type="password" placeholder="Mật khẩu mới (ít nhất 6 ký tự)" autocomplete="new-password" required minlength="6">
+      <input type="password" placeholder="Gõ lại mật khẩu mới" autocomplete="new-password" required minlength="6">
+      <div class="msg"></div><button type="submit">Lưu mật khẩu</button><button type="button" class="alt">Đóng</button></form>`;
+    box.querySelector('b').textContent = user.email;
+    const [first, second] = box.querySelectorAll('input'), msg = box.querySelector('.msg');
+    box.querySelector('.alt').onclick = () => box.remove();
+    box.querySelector('form').onsubmit = async ev => {
+      ev.preventDefault();
+      msg.style.color = '';
+      if (first.value !== second.value) { msg.textContent = 'Hai ô không giống nhau.'; return; }
+      const { error } = await sb.auth.updateUser({ password: first.value });
+      if (error) { msg.textContent = error.message; return; }
+      msg.style.color = '#8ee09a';
+      msg.textContent = 'Đã đổi mật khẩu. Dùng mật khẩu này để đăng nhập ở nơi khác.';
+      first.value = second.value = '';
+    };
+    document.documentElement.appendChild(box);
+  }
+
   async function start(session) {
     user = session.user;
     gate.remove();
     note('Syncing…');
+    if (askPassword) passwordBox();
     await cycle(true);
     sessionStorage.removeItem('gvsync.reloaded');
     setInterval(() => { if (!document.hidden) cycle(false); }, 60000);   // light on the browser: the data walk is heavy for big O&M reports
