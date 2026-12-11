@@ -747,8 +747,22 @@ function logTable(logs) {
 }
 // ---------- task page: one full page per task ----------
 const docLink = path => /^https?:\/\//i.test(path) ? '<a href="'+e(path)+'" target="_blank" rel="noopener">Open link</a>' : "";
+// tài liệu lưu theo revision; tài liệu cũ chưa ghi thì lấy revision của task (không có là Rev01)
+const docRevision = (task, doc) => doc.rev || (isRevision(task.group) ? task.group : "Rev01");
+function docList(pairs, withTask, empty) {
+  const groups = new Map();
+  for (const {task, doc} of pairs) { const rev = docRevision(task, doc); if (!groups.has(rev)) groups.set(rev, []); groups.get(rev).push(docRow(task, doc, withTask)); }
+  if (!groups.size) return '<ul class="doc-list"><li class="empty">'+empty+'</li></ul>';
+  return [...groups.keys()].sort((a,b) => b.localeCompare(a, undefined, {numeric:true})).map(rev => '<div class="doc-rev"><h3 class="sub-h">'+e(rev)+'</h3><ul class="doc-list">'+groups.get(rev).join("")+'</ul></div>').join("");
+}
+// revision điền sẵn khi lưu tài liệu mới: của task, không thì bản mới nhất của task / dự án
+function defaultDocRevision(project, task) {
+  if (isRevision(task.group)) return task.group;
+  const known = [...(task.docs ?? []).map(doc => doc.rev), ...project.tasks.map(item => item.group)].filter(isRevision);
+  return known.sort((a,b) => a.localeCompare(b, undefined, {numeric:true})).pop() || "Rev01";
+}
 function docRow(task, doc, withTask = false) {
-  return '<li class="doc-item" data-text="'+e((task.name+" "+doc.title+" "+doc.path+" "+(doc.note||"")).toLowerCase())+'"><div><strong>'+e(doc.title)+'</strong>'+(withTask ? ' <span class="muted">· '+e(task.name)+'</span>' : "")+
+  return '<li class="doc-item" data-text="'+e((docRevision(task, doc)+" "+task.name+" "+doc.title+" "+doc.path+" "+(doc.note||"")).toLowerCase())+'"><div><strong>'+e(doc.title)+'</strong>'+(withTask ? ' <span class="muted">· '+e(task.name)+'</span>' : "")+
     '<code class="doc-path">'+e(doc.path)+'</code>'+(doc.note ? '<span class="muted">'+e(doc.note)+'</span>' : "")+'<span class="muted">Added '+formatDate(doc.added)+'</span></div><div class="actions">'+
     button("Copy path","doc-copy","",'data-path="'+e(doc.path)+'"')+docLink(doc.path)+button("Delete","doc-del","text",'data-task="'+e(task.id)+'" data-doc="'+e(doc.id)+'"')+'</div></li>';
 }
@@ -765,13 +779,13 @@ function taskPageHtml(project, task) {
     num("Hour budget (0 = none)","data-budget-task",taskBudget(task))+(task.charge != null ? "" : num("Multiplier (final hours = logged × multiplier)","data-mult-task",taskMultiplier(task)))+num("Price per hour (VND)","data-price-task",task.price ?? 0,'step="1000"')+
     '</div><dl class="tp-dl"><dt>Owner</dt><dd>'+e(task.owner||"—")+'</dd><dt>Start</dt><dd>'+(task.start?formatDate(task.start):"—")+'</dd><dt>Due</dt><dd>'+(task.due?formatDate(task.due):"—")+'</dd><dt>Progress</dt><dd>'+taskProgress(task)+'%</dd><dt>Used / budget</dt><dd>'+(budgetBadge(task,logged)||"No budget")+'</dd></dl></section>'+
     '<section class="panel"><div class="section-head"><h2>Documents &amp; links</h2></div><p class="muted">When a document is done, paste where it is saved (a folder path on your drive or a link) so you can find it fast later.</p>'+
-    '<ul class="doc-list">'+(docs.length ? docs.map(doc => docRow(task, doc)).join("") : '<li class="empty">No document saved for this task yet.</li>')+'</ul>'+
-    '<form id="doc-form" class="doc-form" data-task="'+e(task.id)+'"><input name="title" placeholder="Name, e.g. Energy report rev01" maxlength="140" required><input name="path" placeholder="Path or link, e.g. G:\\Projects\\Tower\\report.docx" maxlength="600" required><input name="note" placeholder="Note (optional)" maxlength="200"><button class="btn primary" type="submit">Save document</button></form></section></div>'+
+    docList(docs.map(doc => ({task, doc})), false, "No document saved for this task yet.")+
+    '<form id="doc-form" class="doc-form" data-task="'+e(task.id)+'"><input name="rev" aria-label="Revision" title="Revision (01, 02, 03…)" placeholder="Revision, e.g. 01" value="'+e(defaultDocRevision(project, task))+'" maxlength="20" required><input name="title" placeholder="Name, e.g. Energy report rev01" maxlength="140" required><input name="path" placeholder="Path or link, e.g. G:\\Projects\\Tower\\report.docx" maxlength="600" required><input name="note" placeholder="Note (optional)" maxlength="200"><button class="btn primary" type="submit">Save document</button></form></section></div>'+
     '<section class="panel"><div class="section-head"><h2>Hours logged</h2></div><div class="table-scroll">'+logTable(logs)+'</div></section>';
 }
 function docsTab(project) {
-  const rows = project.tasks.flatMap(task => (task.docs ?? []).map(doc => docRow(task, doc, true)));
-  return '<div class="docs-tab"><input id="doc-search" type="search" placeholder="Search documents by name, path or task" aria-label="Search documents"><ul class="doc-list">'+(rows.length ? rows.join("") : '<li class="empty">No document saved in this project yet. Open a task and save the path of a finished document.</li>')+'</ul></div>';
+  const pairs = project.tasks.flatMap(task => (task.docs ?? []).map(doc => ({task, doc})));
+  return '<div class="docs-tab"><input id="doc-search" type="search" placeholder="Search documents by name, path or task" aria-label="Search documents">'+docList(pairs, true, "No document saved in this project yet. Open a task and save the path of a finished document.")+'</div>';
 }
 // Click anywhere on a task row to open its page (the controls inside the row keep working).
 const openTaskRow = event => {
@@ -2071,8 +2085,9 @@ document.addEventListener("submit", event => {
   }
   if (form.id==="doc-form") {
     const title = String(fields.get("title") || "").trim(), path = String(fields.get("path") || "").trim(), note = String(fields.get("note") || "").trim();
+    const rev = revisionName(fields.get("rev"));
     if (!title || !path) return;
-    if (save(data => { const task = data.projects.flatMap(project => project.tasks).find(item => item.id === form.dataset.task); if (!task) throw new Error("Task not found."); task.docs ??= []; task.docs.unshift({id:newId(), title, path, note, added:today()}); })) { notify("Document saved."); render(); }
+    if (save(data => { const task = data.projects.flatMap(project => project.tasks).find(item => item.id === form.dataset.task); if (!task) throw new Error("Task not found."); task.docs ??= []; task.docs.unshift({id:newId(), title, path, note, rev, added:today()}); })) { notify("Document saved."); render(); }
     return;
   }
   if (form.id==="jobtype-form") {
@@ -2211,6 +2226,7 @@ document.addEventListener("input", event => {
   if (event.target.id !== "doc-search") return;
   const q = event.target.value.trim().toLowerCase();
   document.querySelectorAll(".docs-tab .doc-item").forEach(item => { item.hidden = q && !item.dataset.text.includes(q); });
+  document.querySelectorAll(".docs-tab .doc-rev").forEach(group => { group.hidden = !group.querySelector(".doc-item:not([hidden])"); });
 });
 // the status box takes its colour the moment a status is picked
 document.addEventListener("change", event => {
