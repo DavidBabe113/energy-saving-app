@@ -863,3 +863,7 @@ section[hidden], .settings-history[hidden] { display:none !important; }
 /* số tiền dài không tràn khỏi ô */
 .metrics .metric {flex-wrap:wrap; min-width:0}
 .metrics .metric strong {font-size:clamp(18px,1.7vw,28px); margin-left:auto}
+
+/* delete task */
+.btn.danger { color:#ff453a; border-color:#ff453a; }
+.task-del { border:0; background:transparent; color:#ff453a; font-size:16px; padding:6px 10px; cursor:pointer; }

@@ -691,16 +691,16 @@ function taskTable(project, logs) {
   const outsource = project.team === "Outsource";
   const versioned = project.tasks.some(task => isRevision(task.group));
   const ordered = versioned ? newestFirst(project.tasks) : project.tasks;
-  return '<table class="task-table"><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Status</th><th>Hours</th><th>Budget (h)</th><th>Multiplier</th><th>Final hours</th><th>Price / h</th><th>Cost</th>'+(outsource ? '<th>Payment</th>' : '')+'</tr></thead><tbody>'+
+  return '<table class="task-table"><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Status</th><th>Hours</th><th>Budget (h)</th><th>Multiplier</th><th>Final hours</th><th>Price / h</th><th>Cost</th>'+(outsource ? '<th>Payment</th>' : '')+'<th></th></tr></thead><tbody>'+
     (ordered.length?ordered.map((task, index)=>{
       const logged = loggedCents(logs, task);
       return (versioned && task.group && task.group !== ordered[index-1]?.group ? versionRow(project, logs, task.group) : "")+'<tr class="click-row" data-open-task="'+e(task.id)+'" tabindex="0" title="Open task details"><td><strong>'+e(task.name)+'</strong></td>'+
       '<td>'+e(task.owner||"—")+'</td><td>'+(task.due?formatDate(task.due):"—")+'</td><td>'+statusSelect(task)+
-      '</td><td class="total">'+hours(logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" value="'+taskBudget(task)+'" data-budget-task="'+e(task.id)+'" aria-label="Hour budget of '+e(task.name)+'"> '+budgetBadge(task,logged)+'</td><td class="total">'+(task.charge != null ? '<span class="muted">fixed</span>' : '<input class="cell-input" type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" value="'+taskMultiplier(task)+'" data-mult-task="'+e(task.id)+'" aria-label="Multiplier of '+e(task.name)+'">')+'</td><td class="total"><strong>'+hours(finalCents(logged,task))+'</strong></td><td class="total"><input class="cell-input wide" type="number" min="0" max="1000000000" step="1000" inputmode="numeric" value="'+taskPrice(task)+'" data-price-task="'+e(task.id)+'" aria-label="Price per hour of '+e(task.name)+'"></td><td class="total"><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></td>'+(outsource ? '<td>'+paySelect(project, task)+'</td>' : '')+'</tr>';
+      '</td><td class="total">'+hours(logged)+'</td><td class="total"><input class="cell-input" type="number" min="0" max="'+BUDGET_MAX+'" step="any" inputmode="decimal" value="'+taskBudget(task)+'" data-budget-task="'+e(task.id)+'" aria-label="Hour budget of '+e(task.name)+'"> '+budgetBadge(task,logged)+'</td><td class="total">'+(task.charge != null ? '<span class="muted">fixed</span>' : '<input class="cell-input" type="number" min="0" max="'+MULTIPLIER_MAX+'" step="any" inputmode="decimal" value="'+taskMultiplier(task)+'" data-mult-task="'+e(task.id)+'" aria-label="Multiplier of '+e(task.name)+'">')+'</td><td class="total"><strong>'+hours(finalCents(logged,task))+'</strong></td><td class="total"><input class="cell-input wide" type="number" min="0" max="1000000000" step="1000" inputmode="numeric" value="'+taskPrice(task)+'" data-price-task="'+e(task.id)+'" aria-label="Price per hour of '+e(task.name)+'"></td><td class="total"><strong>'+(taskPrice(task)?money(costOf(finalCents(logged,task),task)):"—")+'</strong></td>'+(outsource ? '<td>'+paySelect(project, task)+'</td>' : '')+'<td><button type="button" class="task-del" data-action="delete-task" data-id="'+e(task.id)+'" title="Delete task" aria-label="Delete task '+e(task.name)+'">✕</button></td></tr>';
     }).join(""):
-    '<tr><td colspan="11" class="empty">No tasks yet. Use the + Task button to add one.</td></tr>')+
+    '<tr><td colspan="12" class="empty">No tasks yet. Use the + Task button to add one.</td></tr>')+
     (project.tasks.length ? '<tr class="total-row"><th scope="row" colspan="4">Total</th><td class="total">'+hours(sum(project.tasks.map(task=>loggedCents(logs,task))))+'</td><td></td><td></td><td class="total">'+
-      hours(sum(project.tasks.map(task=>finalCents(loggedCents(logs,task),task))))+'</td><td></td><td class="total"><strong>'+money(sum(project.tasks.map(task=>costOf(finalCents(loggedCents(logs,task),task),task))))+'</strong></td>'+(outsource ? '<td></td>' : '')+'</tr>' : '')+'</tbody></table>';
+      hours(sum(project.tasks.map(task=>finalCents(loggedCents(logs,task),task))))+'</td><td></td><td class="total"><strong>'+money(sum(project.tasks.map(task=>costOf(finalCents(loggedCents(logs,task),task),task))))+'</strong></td>'+(outsource ? '<td></td>' : '')+'<td></td></tr>' : '')+'</tbody></table>';
 }
 function logTable(logs) {
   return '<table><thead><tr><th>Date</th><th>Task</th><th>Type</th><th>Hours</th><th>Note</th></tr></thead><tbody>'+
@@ -720,7 +720,7 @@ function taskPageHtml(project, task) {
   const logs = stats.logs.filter(entry => entry.task.id === task.id), docs = task.docs ?? [];
   const num = (label, attr, value, extra = "") => '<label class="field">'+e(label)+'<input class="cell-input" type="number" min="0" step="any" inputmode="decimal" value="'+value+'" '+attr+'="'+e(task.id)+'" '+extra+'></label>';
   return '<header class="page-head project-head"><div class="head-row"><div class="actions">'+button("← "+project.name,"close-task","text")+badge(project.code)+badge(task.group || "No group")+'</div><div class="actions">'+
-    button("Log hours","log-task","primary",'data-id="'+e(task.id)+'"')+button(state.favorites.includes(task.id)?"Unpin":"Pin task","favorite","",'data-id="'+e(task.id)+'"')+button("Edit task","edit-task","",'data-id="'+e(task.id)+'"')+exportMenu('data-scope="task" data-id="'+e(task.id)+'"')+'</div></div></header>'+
+    button("Log hours","log-task","primary",'data-id="'+e(task.id)+'"')+button(state.favorites.includes(task.id)?"Unpin":"Pin task","favorite","",'data-id="'+e(task.id)+'"')+button("Edit task","edit-task","",'data-id="'+e(task.id)+'"')+button("Delete task","delete-task","danger",'data-id="'+e(task.id)+'"')+exportMenu('data-scope="task" data-id="'+e(task.id)+'"')+'</div></div></header>'+
     '<h2 class="tp-title">'+e(task.name)+'</h2>'+
     '<div class="metrics">'+metric("Status",statusLabel(task.status))+metric("Hours logged",hours(logged))+metric("Final hours",hours(final))+metric("Due",task.due ? formatDate(task.due) : "—")+metric("Cost",taskPrice(task) ? money(costOf(final,task)) : "—")+'</div>'+
     '<div class="tp-grid"><section class="panel"><div class="section-head"><h2>This project\'s numbers for the task</h2></div><p class="muted">Price and hours here belong to this task of this project only. Changes save when you leave the box.</p><div class="tp-fields">'+
@@ -1569,6 +1569,31 @@ function editTaskForm(task, opener) {
     STATUSES.map(status=>'<option value="'+e(status)+'"'+(status===task?.status?" selected":"")+'>'+e(statusLabel(status))+'</option>').join("")+'</select></label>'+
     '<div class="dialog-actions"><button class="btn primary" type="submit">Save task</button></div></form>',opener);
 }
+function deleteTaskDialog(taskId, opener) {
+  const record = findTask(taskId);
+  if (!record) return;
+  const logged = loggedCents(projectStats(record.project).logs, record.task), docs = (record.task.docs ?? []).length;
+  const lost = [logged ? hours(logged)+" of logged time" : "", docs ? docs+(docs === 1 ? " saved document link" : " saved document links") : ""].filter(Boolean).join(" and ");
+  openDialog("Delete task",'<p>Delete <strong>'+e(record.task.name)+'</strong> from '+e(record.project.name)+'?</p><p class="muted">'+(lost ? "This also removes "+e(lost)+". " : "")+'This cannot be undone.</p>'+
+    '<div class="dialog-actions">'+button("Cancel","cancel")+button("Delete task","delete-task-confirm","danger",'data-id="'+e(taskId)+'"')+'</div>',opener);
+}
+// Remove a task everywhere it is referenced: project, timesheet rows, plans, pins and Gantt links.
+function deleteTask(taskId) {
+  const without = record => { for (const kind of ["regular","ot"]) record[kind] = record[kind].filter(row => row.taskId !== taskId); };
+  const done = save(data => {
+    for (const project of data.projects) {
+      project.tasks = project.tasks.filter(task => task.id !== taskId);
+      for (const task of project.tasks) task.after = (task.after ?? []).filter(id => id !== taskId);
+    }
+    Object.values(data.weeks).forEach(without);
+    data.recent = data.recent.filter(id => id !== taskId);
+    data.favorites = data.favorites.filter(id => id !== taskId);
+    data.plans = data.plans.filter(plan => plan.taskId !== taskId);
+  });
+  if (!done) return;
+  Object.values(drafts).forEach(without);
+  modal.close(); taskDetail = ""; render(); notify("Task deleted.");
+}
 function backupDialog(opener) {
   openDialog("Backup & restore",'<p class="muted">The JSON file holds tasks, hours and the save history. Restoring replaces the data currently stored in this browser.</p>'+
     '<div class="dialog-actions">'+button("Download backup","export","primary")+button("Choose file to restore","restore")+'</div>',opener);
@@ -1715,6 +1740,7 @@ function undoChange(id) {
   const item = state.history.find(entry => entry.id === id);
   if (!item) return;
   if (isDirty(item.week)) { notify("Save your changes for that week first.", true); return; }
+  if (item.before?.taskId && !findTask(item.before.taskId)) { notify("That task was deleted, so this entry cannot be restored.", true); return; }
   if (save(data => {
     const record = data.weeks[item.week] ??= cleanWeek();
     const list = record[item.kind];
@@ -1783,6 +1809,8 @@ document.addEventListener("click", event => {
     case "project-list": page="projects"; projectId=""; render(); break;
     case "project-tab": projectTab=control.dataset.tab; render(); break;
     case "task-detail": taskDetail=id; render(); break;
+    case "delete-task": deleteTaskDialog(id, control); break;
+    case "delete-task-confirm": deleteTask(id); break;
     case "close-task": taskDetail=""; render(); break;
     case "doc-copy": navigator.clipboard?.writeText(control.dataset.path).then(() => notify("Path copied."), () => notify("Could not copy. Select the path and copy it.", true)); break;
     case "doc-del": if (save(data => { const task = data.projects.flatMap(project => project.tasks).find(item => item.id === control.dataset.task); task.docs = task.docs.filter(doc => doc.id !== control.dataset.doc); })) { notify("Document removed."); render(); } break;
